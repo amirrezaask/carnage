@@ -15,8 +15,8 @@ fi
 xcrun metal --version
 mkdir -p Content
 case "${1:-play}" in
-    build|play|editor|import|review) ;;
-    *) echo "Use build, import, review, play or editor" >&2; exit 2 ;;
+    build|play|editor|import|review|package) ;;
+    *) echo "Use build, import, review, package, play or editor" >&2; exit 2 ;;
 esac
 python3 Tools/guard.py bash "$build" CarnageEditor Mac Development -Project="$project" -MaxParallelActions=4 -WaitMutex
 if [[ "${1:-play}" == build ]]; then exit 0; fi
@@ -41,6 +41,11 @@ case "${1:-play}" in
     import) exit 0 ;;
     review) mkdir -p Saved/Screenshots
         exec python3 Tools/guard.py "$editor" "$project" -game -windowed -ResX=1920 -ResY=1080 -CarnageReview -Unattended -NoSound -NoSplash -stdout -NoVSync -NoScreenMessages -NoBackgroundThrottling ;;
+    package)
+        exec python3 Tools/guard.py bash "$engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
+            -project="$project" -platform=Mac -clientconfig=Development -noP4 -unattended \
+            -nocompileeditor -build -cook -map=/Engine/Maps/Entry -stage -pak -iostore -package \
+            -ubtargs="-MaxParallelActions=4" -utf8output ;;
     play) exec "$editor" "$project" -game -windowed -ResX=1600 -ResY=900 ;;
     editor) exec "$editor" "$project" ;;
 esac
