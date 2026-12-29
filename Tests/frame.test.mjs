@@ -59,11 +59,13 @@ test('full first wave, paid shotgun, upgrade, and next deployment',async()=>{
   assert.equal(s.wave,2)
   assert.equal(s.slot,1)
   assert.equal(s.cash,30)
+  const width=s.guns[1].width
   clear()
   assert.equal(action(BUY,1),true)
   tick()
   assert.equal(s.cash,265)
   assert.equal(s.guns[1].level,2)
+  assert.ok(Math.abs(s.guns[1].width/width-1.35)<.0001)
   assert.equal(action(5),true)
   assert.equal(tick().wave,3)
 })

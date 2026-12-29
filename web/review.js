@@ -24,6 +24,7 @@ export function battle({sim,view,step},gun,frames){
   sim.action(EQUIP,gun)
   const s=sim.tick()
   view.zoom=view.target=21.5
+  step(0)
   for(let i=0;i<frames;i++){
     sim.tick(1/30,0,0,...playFrame(s).slice(2))
     view.cast.read(s,silent)
@@ -74,6 +75,15 @@ async function checkNative(ctx,trial,send){
   step(1/30)
   await shot('yard')
   if(trial==='quick')return
+  for(const level of [1,5]){
+    returnHome()
+    sim.action(104,level)
+    view.zoom=view.target=21.5
+    step(.018,[0,0,6.6,-1.68,true])
+    step(.023,[0,0,6.6,-1.68,false])
+    await shot('tracer'+level)
+  }
+  if(trial==='beams')return
   for(const [name,weapon,frames] of [['combat',3,62],['aftermath',3,145],['shotgun',1,87],['rocket',4,54]]){
     returnHome()
     battle(ctx,weapon,frames)

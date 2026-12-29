@@ -110,5 +110,9 @@ export async function makeView(canvas,progress) {
     const right=(x/w-.5)*view.width,front=(.5-y/h)*view.height/Math.sin(pitch)
     return [(front+right)*hyp,(front-right)*hyp]
   }
+  if(__REVIEW__)view.cursor=(x,y)=>{
+    const scale=Math.hypot(x,y)<1.5?6:1
+    return [w*(.5+(x-y)*hyp*scale/view.width),h*(.5-(x+y)*hyp*scale*Math.sin(pitch)/view.height)]
+  }
   return view
 }

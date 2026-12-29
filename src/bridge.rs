@@ -62,6 +62,7 @@ impl Session {
                 g.damage((l + 1).min(5)),
                 g.pellets as f32,
                 g.reload,
+                g.tracer_width(l),
             ]);
         }
         for e in &a.foes {
@@ -155,6 +156,12 @@ pub extern "C" fn carnage_action(key: u32, arg: u32) -> bool {
             #[cfg(feature = "review")]
             102 => {
                 *a = Arena::stage(25, 240, 3);
+                true
+            }
+            #[cfg(feature = "review")]
+            104 if (1..=5).contains(&arg) => {
+                *a = Arena::stage(4, 44, 2);
+                a.run.level[2] = arg as u8;
                 true
             }
             #[cfg(feature = "review")]

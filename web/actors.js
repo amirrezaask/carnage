@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Batch,pose} from './art.js'
 import {Gore} from './gore.js'
+import {streak,tracerTransform} from './tracers.js'
 import {SPECIES,GUNS,ACTOR_SIZE,BOLT_SIZE,EVENT_SIZE,TITLE} from './runtime.js'
 
 const pi=Math.PI, tau=2*pi
@@ -39,7 +40,9 @@ export class Cast {
     this.aura=batch(solid(plane,{map:yard.glow,color:0xb8ea4c,transparent:true,opacity:.39,
       blending:T.AdditiveBlending,depthWrite:false}),320)
     this.fire=batch(solid(ball,{color:0xff9f38}),200)
-    this.spark=batch(solid(new T.BoxGeometry(1,1,1),{color:0xffdd99}),260)
+    this.spark=batch(streak(),128)
+    this.flare=batch(solid(plane,{map:yard.glow,color:0xff9a32,transparent:true,opacity:.91,
+      blending:T.AdditiveBlending,depthWrite:false}),12)
     this.warning=batch(solid(new T.BoxGeometry(1,1,1),{color:0xff8e47}),160)
     this.reset()
   }
@@ -54,17 +57,21 @@ export class Cast {
       const what=f[j],x=f[j+1],y=f[j+2],dx=f[j+3],dy=f[j+4],gun=f[j+5],kind=f[j+6]
       const yaw=Math.atan2(dy,dx)
       if(what===0){
+        const {level,width}=state.guns[gun]
+        const height=1.45-(state.moving?.056*Math.sin(state.gait*tau)**2:0)
         if(!shot){
-          audio.shot(gun,state.guns[gun].level);shot=true
+          audio.shot(gun,level);shot=true
           const a=Math.atan2(state.ay,state.ax)
-          this.burst={x,y,t,a,gun}
-          this.kick=gun===4?.94:gun===1?.71:.32
+          this.burst={x,y,t,a,gun,height,level}
+          this.kick=(gun===4?.94:gun===1?.71:.39)*(1+.09*(level-1))
           if(gun!==4){
             this.cases.push({x:state.x,y:state.y,t,a:a+1.5+Math.random()*.55})
             if(this.cases.length>176)this.cases.shift()
           }
         }
-        if(gun!==4)this.traces.push({x,y,t,dx:dx-x,dy:dy-y})
+        if(gun!==4&&(dx-x)*state.ax+(dy-y)*state.ay>0){
+          this.traces.push({x,y,t,height,width,dx:dx-x,dy:dy-y,life:gun===3?.081:gun===2?.094:.119})
+        }
       }else if(what===1||what===2){
         this.gore.impact(x,y,t,yaw,gun,kind,what===1)
         if(!hit){audio.play('hit',what===1?1.39:.72,what===1?.94:1.13);hit=true}
@@ -120,8 +127,10 @@ export class Cast {
     for(let j=s.boltsAt;j<s.eventsAt;j+=BOLT_SIZE){
       const x=f[j],y=f[j+1],isRocket=f[j+4]>0,a=Math.atan2(f[j+3],f[j+2])
       if(isRocket){
-        this.fire.add(pose(x,y,.87,a,.38,.085,.085))
-        this.spark.add(pose(x-f[j+2]*.67,y-f[j+3]*.67,.87,a,.95,.036,.036))
+        const width=s.guns[4].width
+        this.fire.add(pose(x,y,.87,a,.41,width*.66,width*.66))
+        this.spark.add(pose(x-f[j+2]*1.17,y-f[j+3]*1.17,.87,a,2.4,width,1))
+        this.flare.add(flat(x,y,.86,a,2.5,1.26))
       }else {
         this.ammo.add(pose(x,y,.65,a,.2,.117,.117))
         this.aura.add(flat(x,y,.64,a,1.32,.82))
@@ -141,17 +150,18 @@ export class Cast {
     const shot=this.burst
     if(shot && time-shot.t<.077 && Math.cos(shot.a)*s.ax+Math.sin(shot.a)*s.ay>.9){
       const life=1-(time-shot.t)/.077
-      if(life>.18)this.muzzle.add(pose(shot.x,shot.y,1.43,shot.a,(shot.gun===1?1.75:1.05)*Math.sqrt(life)))
-      light.position.set(shot.x,1.61,-shot.y)
-      light.intensity=(shot.gun===1?96:63)*life
+      const heat=1+.14*(shot.level-1)
+      const size=(shot.gun===1?1.74:1.06)*Math.sqrt(life)*heat
+      if(life>.18)this.muzzle.add(pose(shot.x,shot.y,shot.height,shot.a,size,size,size,0,time*8))
+      this.flare.add(flat(shot.x,shot.y,shot.height,shot.a,size*2.35,size*1.86))
+      light.position.set(shot.x,shot.height+.16,-shot.y)
+      light.intensity=(shot.gun===1?102:74)*life*heat
     }
-    while(this.traces.length&&time-this.traces[0].t>.078)this.traces.shift()
+    while(this.traces.length&&time-this.traces[0].t>=this.traces[0].life)this.traces.shift()
     for(const tr of this.traces){
-      const d=Math.hypot(tr.dx,tr.dy)
-      if(d<.13)continue
-      const a=Math.atan2(tr.dy,tr.dx),len=Math.min(d,2.2)
-      const u=((time-tr.t)/.078*(d-len)+len*.5)/d
-      this.spark.add(pose(tr.x+tr.dx*u,tr.y+tr.dy*u,1.43-.78*u,a,len,.015,.017,-Math.atan(.78/d)))
+      if(time-tr.t>=tr.life)continue
+      const beam=tracerTransform(tr,time)
+      if(beam)this.spark.add(beam)
     }
     this.gore.draw(time,inSight,this.shadow)
     for(const c of this.cases){

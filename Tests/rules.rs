@@ -50,7 +50,9 @@ fn shop_is_between_waves_and_obeys_prices() {
             assert_eq!(g.damage(0), g.damage(1));
             for level in 1..MAX_LEVEL {
                 assert!(g.damage(level + 1) > g.damage(level));
+                assert!(g.tracer_width(level + 1) > g.tracer_width(level));
             }
+            assert!((g.tracer_width(5) / g.tracer_width(1) - 2.4).abs() < 1e-5);
             while r.purchase(slot) {
                 assert!(r.level[slot] <= MAX_LEVEL);
             }
@@ -85,7 +87,7 @@ fn bullets_keep_their_path_and_rockets_have_travel_and_splash() {
     a.frame(DT, input);
     assert_eq!(a.foes.len(), 1);
     assert!(a.foes[0].pos.x > 4.9);
-    assert!(matches!(a.events[0],Effect::Shot(p,q,0) if p.x==0.35 && q.x==2.));
+    assert!(matches!(a.events[0],Effect::Shot(p,q,0) if p.x==0.35 && p.y == -0.06 && q.x==2.));
     for _ in 0..40 {
         a.frame(DT, input);
     }

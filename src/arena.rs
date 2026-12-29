@@ -240,7 +240,8 @@ impl Arena {
         };
         let slot = self.run.selected;
         let gun = GUNS[slot];
-        let start = self.player + self.aim * gun.muzzle + self.aim.perp() * 0.06;
+        // The carried gun is on the operator's right shoulder.
+        let start = self.player + self.aim * gun.muzzle - self.aim.perp() * 0.06;
         if slot == ROCKET {
             self.bolts.push(Projectile {
                 pos: self.player,

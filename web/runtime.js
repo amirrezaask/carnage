@@ -27,6 +27,7 @@ export async function createSimulation(bytes) {
     for(const g of guns) {
       g.level=f[i++]; g.rounds=f[i++]; g.capacity=f[i++]; g.price=f[i++]
       g.damage=f[i++]; g.next=f[i++]; g.pellets=f[i++]; g.reload=f[i++]
+      g.width=f[i++]
     }
     result.actorsAt=i
     result.boltsAt=i+result.count*ACTOR_SIZE

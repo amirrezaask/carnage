@@ -277,8 +277,10 @@ async function boot(){
       const [tx,ty]=sticks.trigger
       const touch=tx*tx+ty*ty>.09
       const [ax,ay]=touch?[tx-ty,-tx-ty]:view.aim(mouseX,mouseY)
-      if(controls)tick(dt,...controls)
-      else tick(dt,up+right,up-right,ax,ay,firing||click||touch)
+      if(__REVIEW__&&controls){
+        ;[mouseX,mouseY]=view.cursor(controls[2],controls[3])
+        tick(dt,...controls)
+      }else tick(dt,up+right,up-right,ax,ay,firing||click||touch)
       click=false;hud();audio.mix(s)
     }
     view.draw(s,dt,audio,guide,slot,spin)

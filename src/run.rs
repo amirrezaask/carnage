@@ -7,12 +7,17 @@ pub struct Gun {
     pub spread: f32,
     pub pellets: u16,
     pub muzzle: f32,
+    beam: f32,
     pub reload: f32,
 }
 
 impl Gun {
     pub fn damage(self, level: u8) -> f32 {
         self.base * (1. + 0.35 * f32::from(level.saturating_sub(1)))
+    }
+
+    pub fn tracer_width(self, level: u8) -> f32 {
+        self.beam * (self.damage(level) / self.base)
     }
 }
 
@@ -31,6 +36,7 @@ pub const GUNS: [Gun; 5] = [
         spread: 0.,
         pellets: 1,
         muzzle: 0.35,
+        beam: 0.055,
         reload: 1.15,
     },
     Gun {
@@ -41,6 +47,7 @@ pub const GUNS: [Gun; 5] = [
         spread: 0.32,
         pellets: 9,
         muzzle: 0.96,
+        beam: 0.035,
         reload: 1.15,
     },
     Gun {
@@ -51,6 +58,7 @@ pub const GUNS: [Gun; 5] = [
         spread: 0.018,
         pellets: 1,
         muzzle: 0.88,
+        beam: 0.065,
         reload: 1.15,
     },
     Gun {
@@ -61,6 +69,7 @@ pub const GUNS: [Gun; 5] = [
         spread: 0.075,
         pellets: 1,
         muzzle: 1.03,
+        beam: 0.073,
         reload: 2.4,
     },
     Gun {
@@ -71,6 +80,7 @@ pub const GUNS: [Gun; 5] = [
         spread: 0.,
         pellets: 1,
         muzzle: 1.03,
+        beam: 0.148,
         reload: 1.15,
     },
 ];
