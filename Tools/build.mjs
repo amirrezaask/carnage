@@ -1,6 +1,6 @@
 import {build} from 'esbuild'
 import {execFileSync} from 'node:child_process'
-import {mkdir,readFile,copyFile,writeFile,access} from 'node:fs/promises'
+import {mkdir,readFile,copyFile,writeFile,stat} from 'node:fs/promises'
 import {constants} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {CAST,SPECIES} from '../web/runtime.js'
@@ -16,7 +16,10 @@ await mkdir(destination+'/audio',{recursive:true})
 const glbs=[...CAST,...['Operator',...SPECIES].map(n=>n+'Motion'),
   'Deck','Turbine','Pipe','WorkLight','DepotCrate','Zone','Drain','Pool','Ichor','Muzzle','Case','Jaw','Foreleg','Spark']
 const files=glbs.map(n=>'Intermediate/Exchange/'+n+'.glb')
-try{await Promise.all(files.map(p=>access(p)))}catch{
+const modified=async file=>(await stat(file).catch(()=>null))?.mtimeMs??0
+const sources=['cast.py','pose.py','venom.py','impacts.py','model.py','props.py','model.sh'].map(p=>'Tools/'+p)
+const latest=Math.max(...await Promise.all(sources.map(modified)))
+if(Math.min(...await Promise.all(files.map(modified)))<latest){
   run('python3','Tools/guard.py','bash','Tools/model.sh')
 }
 run('python3','Tools/check_art.py')

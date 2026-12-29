@@ -85,7 +85,7 @@ impl Session {
             let (id, origin, vector, slot, kind) = match *event {
                 Effect::Shot(p, end, slot) => (0, p, end, slot, 0),
                 Effect::Death(p, d, slot, kind) => (1, p, d, slot, kind as u8),
-                Effect::Wound(p, d, kind) => (2, p, d, 0, kind as u8),
+                Effect::Wound(p, d, slot, kind) => (2, p, d, slot, kind as u8),
                 Effect::Blast(p) => (3, p, V::ZERO, 0, 0),
                 Effect::Acid(p) => (4, p, V::ZERO, 0, 0),
                 Effect::Hit(p) => (5, p, V::ZERO, 0, 0),

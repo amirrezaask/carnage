@@ -2,7 +2,7 @@ import * as T from 'three'
 import {loadArt,environment} from './art.js'
 import {buildYard} from './yard.js'
 import {Cast} from './actors.js'
-import {CAST,SHOP} from './runtime.js'
+import {CAST,SHOP,TITLE} from './runtime.js'
 
 const pitch=.846
 const hyp=Math.SQRT1_2
@@ -64,10 +64,10 @@ export async function makeView(canvas,progress) {
   scene.environment=environment(renderer)
   scene.environmentIntensity=.48
   const art=await loadArt(progress)
-  const yard=buildYard(scene,art)
+  const yard=buildYard(scene,art,renderer)
   const cast=new Cast(scene,art,yard)
   const preview=new Showcase(art,scene.environment)
-  const view={width:31.5,height:18,zoom:31.5,target:31.5,preview,renderer,cast,lightning:true}
+  const view={width:31.5,height:18,zoom:31.5,target:21.5,preview,renderer,cast,lightning:true}
   let w=1,h=1
   const size=()=>{
     w=Math.max(1,canvas.clientWidth);h=Math.max(1,canvas.clientHeight)
@@ -87,7 +87,7 @@ export async function makeView(canvas,progress) {
       preview.draw(renderer,narrow?w*.04:w*.32,narrow?h*.35:h*.135,narrow?w*.92:w*.65,narrow?h*.53:h*.76,spin)
       return
     }
-    view.zoom+=(view.target-view.zoom)*(1-Math.exp(-dt*13))
+    view.zoom=s.phase===TITLE?31.5:view.zoom+(view.target-view.zoom)*(1-Math.exp(-dt*10))
     const aspect=w/h
     const width=view.width=view.zoom*Math.min(1,Math.max(.63,aspect/1.53))
     const height=view.height=width/aspect
@@ -98,6 +98,7 @@ export async function makeView(canvas,progress) {
     camera.updateProjectionMatrix()
     yard.update(s,view.lightning,width)
     cast.update(s,dt,audio,width,height)
+    yard.stains.flush()
     renderer.render(scene,camera)
     if(s.phase===SHOP){
       preview.open(slot+5)

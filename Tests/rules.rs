@@ -216,3 +216,50 @@ fn ten_waves_of_active_combat() {
     }
     assert!(achieved > 0, "No seed completed ten waves");
 }
+
+#[test]
+fn rapid_hits_keep_spraying_and_pellets_share_one_impact() {
+    for slot in [MINIGUN, SHOTGUN] {
+        let mut a = Arena::new(73);
+        a.player = V::ZERO;
+        a.run.remaining = 0;
+        a.run.level[slot] = 1;
+        a.run.rounds[slot] = GUNS[slot].capacity;
+        a.run.selected = slot;
+        let mut e = Enemy::new(v(5.8, 0.), Kind::Brute, 1, 1);
+        e.hp = 1500.;
+        a.foes.push(e);
+        let input = Controls {
+            aim: V::X,
+            firing: true,
+            ..Default::default()
+        };
+        let shoot = |a: &mut Arena| {
+            for _ in 0..120 {
+                if a.run.cooldown <= DT {
+                    a.frame(DT, input);
+                    return;
+                }
+                a.frame(DT, Controls::default());
+            }
+            panic!("weapon did not recover");
+        };
+        for _ in 0..3 {
+            shoot(&mut a);
+            let wounds = a
+                .events
+                .iter()
+                .filter(|event| {
+                    matches!(event,
+                      Effect::Wound(_, v, weapon, Kind::Brute) if v.x > 0.9 && *weapon == slot
+                    )
+                })
+                .count();
+            assert_eq!(wounds, 1);
+        }
+        a.foes[0].hp = 1.;
+        shoot(&mut a);
+        assert!(a.events.iter().any(|e| matches!(e, Effect::Death(..))));
+        assert!(!a.events.iter().any(|e| matches!(e, Effect::Wound(..))));
+    }
+}

@@ -116,7 +116,17 @@ for name,size in sizes.items():
         key=name if frame<0 else f'{name}_Stride{frame:02d}'
         o.name=key
         o.data.name=key
-        if frame==-1:export(name,[o])
+        if frame==-1:
+            export(name,[o])
+            # The dropped body shares its textures with the animated swarm.
+            # Keep hundreds of them on the deck without drawing the whole rig.
+            if arm and name!='Operator':
+                dec=o.modifiers.new('Fallen','DECIMATE')
+                o.data.calc_loop_triangles()
+                dec.ratio=min(1.,1850/len(o.data.loop_triangles))
+                bpy.ops.object.modifier_apply(modifier=dec.name)
+                o.name=o.data.name=name+'_Fallen'
+                moving.append(o)
         else:moving.append(o)
         print('BAKED',key,len(o.data.polygons),[round(x,3) for x in o.dimensions],flush=True)
     if moving:export(name+'Motion',moving)

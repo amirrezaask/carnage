@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Batch,pose,meshes,rand,softSpot} from './art.js'
+import {Stains} from './stains.js'
 
 const noiseGLSL=`
 float gritHash(vec2 p){
@@ -14,21 +15,21 @@ float grit(vec2 p){
             mix(gritHash(i+vec2(0,1)),gritHash(i+1.),u.x),u.y);
 }
 `
-function surface(material,wet,paint=false) {
-  material.customProgramCacheKey=()=>paint?'worn-markings':'wet-concrete'
+function surface(material,wet,stains,type='concrete') {
+  material.customProgramCacheKey=()=>type
   material.onBeforeCompile=shader=>{
     shader.uniforms.uWet=wet
+    shader.uniforms.uStains={value:stains.texture}
     shader.vertexShader='varying vec2 worldFloor;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       worldFloor=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xz*vec2(1,-1);`)
-    shader.fragmentShader='varying vec2 worldFloor;uniform float uWet;\n'+noiseGLSL+shader.fragmentShader
-    if(paint) {
+    shader.fragmentShader='varying vec2 worldFloor;uniform float uWet;uniform sampler2D uStains;\n'+noiseGLSL+shader.fragmentShader
+    if(type==='markings') {
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       float wear=.44*grit(worldFloor*vec2(53.,31.))+.38*grit(worldFloor*7.)+.18*grit(worldFloor*vec2(1.7,99.));
       if(wear<.395)discard;
       diffuseColor.rgb*=wear*.96;`)
-      return
-    }
+    }else if(type==='concrete'){
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       float broken=grit(worldFloor*vec2(4.,3.));
       float flood=grit(worldFloor*.57)*.62+grit(worldFloor*1.41)*.30+broken*.08;
@@ -52,6 +53,17 @@ function surface(material,wet,paint=false) {
       float cold=pow(.5+.5*cos(dot(worldFloor,vec2(.455,-.455))+.21*broken),5.);
       totalEmissiveRadiance+=vec3(.032,.050,.066)*cold*(.16+grain*.36+puddle*.68);
       `)
+    }
+    shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+      vec4 mask=texture2D(uStains,worldFloor/64.+.5);
+      float film=mask.a;
+      float acid=mask.g/(.0001+mask.g+mask.r);
+      float pigment=.33+.73*(mask.r+mask.g);
+      vec3 fluid=mix(vec3(.188,.0007,.005),vec3(.32,.44,.009),acid)*pigment;
+      diffuseColor.rgb=mix(diffuseColor.rgb,fluid*(.67+diffuseColor.g*.36),film);
+      totalEmissiveRadiance+=fluid*film*(.092+.18*acid);
+      metalnessFactor=mix(metalnessFactor,0.,film);
+      roughnessFactor=mix(roughnessFactor,.19+.10*acid,film);`)
   }
 }
 
@@ -126,7 +138,7 @@ function shower(scene) {
   return uniforms
 }
 
-export function buildYard(scene,art) {
+export function buildYard(scene,art,renderer) {
   scene.background=new T.Color(0x070c10)
   scene.fog=new T.FogExp2(0x12202b,.005)
   const wet={value:.78}
@@ -167,8 +179,10 @@ export function buildYard(scene,art) {
       m.frustumCulled=true
     }
   }
-  for(const p of meshes(art.Deck))surface(p.material,wet)
-  for(const p of meshes(art.Zone))surface(p.material,wet,true)
+  const stains=new Stains(renderer)
+  for(const p of meshes(art.Deck))surface(p.material,wet,stains)
+  for(const p of meshes(art.Zone))surface(p.material,wet,stains,'markings')
+  for(const p of meshes(art.Drain))surface(p.material,wet,stains,'drain')
   const tiles=[],grates=[],zones=[]
   for(let x=-8;x<8;x++)for(let y=-8;y<8;y++)
     tiles.push([4*x+2,4*y+2,0,(x*13+y*7)%4*Math.PI/2])
@@ -207,7 +221,7 @@ export function buildYard(scene,art) {
     staticSet('Pipe',pipes)
     if(crates.length){staticSet('DepotCrate',crates);staticSet('WorkLight',lights)}
   }
-  return {flash,glow,key,update(state,lightning,width){
+  return {flash,glow,key,stains,update(state,lightning,width){
     const f=lightning?state.flash:0
     const x=state.x, y=state.y
     key.position.set(x-14,26,-y-12)

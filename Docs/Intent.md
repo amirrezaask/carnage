@@ -7,3 +7,5 @@ Preserve the original dark industrial concept. One broad open facility yard, wet
 A tactical soldier faces escalating waves of biological mutants. WASD movement, manual mouse aim and fire, no dash. Kill rewards pay for weapons and upgrades between waves. Keep a minimal combat HUD, rotating armory previews, optional dark electronic music and independent effects.
 
 Five weapons cover the pistol, shotgun, assault rifle, minigun and launcher. The four enemy roles are runner, brute, spitter and leaper. Leave a trail of blood, remains, alien fluid and weapon-dependent damage. Bound the effects cost. Profile a late wave with at least 200 visible attackers at 1080p on the M5 Pro before claiming 60 FPS.
+
+After playing the Rust build, AMIRREZA asked for a closer combat view, long-lasting bodies and gore, and a stronger burst of blood on every hit. Keep the wide title composition and manual zoom. The trail should survive armory visits and be visible when revisiting a part of the yard.

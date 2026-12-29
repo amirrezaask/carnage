@@ -45,6 +45,7 @@ export async function loadArt(progress) {
       }
       if(key.endsWith('Motion')) {
         const name=key.slice(0,-6)
+        if(name!=='Operator')art[name+'Fallen']=scene.getObjectByName(name+'_Fallen')
         art[key]=Array.from({length:12},(_,i)=>{
           const obj=scene.getObjectByName(name+'_Stride'+String(i).padStart(2,'0'))
           if(!obj)throw Error('Missing '+name+' pose '+i)

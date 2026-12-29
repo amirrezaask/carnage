@@ -89,7 +89,7 @@ async function boot(){
     setScreen('guide')
   }
   function returnHome(){
-    paused=false;guide=-1;view.target=view.zoom=31.5
+    paused=false;guide=-1
     view.cast.reset();action(HOME);tick()
     lastPhase=TITLE;setScreen('title')
   }
@@ -202,7 +202,10 @@ async function boot(){
   canvas.addEventListener('wheel',e=>{
     e.preventDefault()
     if(guide>=0)view.preview.zoom=Math.min(2.35,Math.max(.7,view.preview.zoom*Math.exp(-e.deltaY*.0019)))
-    else if(s.phase===COMBAT&&!paused)view.target=Math.max(18,Math.min(54,view.target*Math.exp(e.deltaY*.0011)))
+    else if(s.phase===COMBAT&&!paused){
+      const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
+      view.target=Math.max(12,Math.min(54,view.target*Math.exp(pixels*(e.ctrlKey?.009:.0012))))
+    }
   },{passive:false})
   for(const id of Object.keys(sticks)){
     const pad=el(id)

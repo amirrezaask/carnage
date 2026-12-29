@@ -24,9 +24,14 @@ for name in targets:
         tris=sum(doc['accessors'][p['indices']]['count']//3 for p in doc['meshes'][0]['primitives'])
         assert tris >= {'Operator':60000,'Leaper':41000,'Runner':22000,'Spitter':14500}[name],name
     if name.endswith('Motion'):
-        assert len(doc['meshes'])==12,name
         names={mesh['name'] for mesh in doc['meshes']}
-        assert names=={f'{name[:-6]}_Stride{i:02}' for i in range(12)},names
+        expected={f'{name[:-6]}_Stride{i:02}' for i in range(12)}
+        if name!='OperatorMotion':
+            fallen=name[:-6]+'_Fallen'
+            expected.add(fallen)
+            body=next(m for m in doc['meshes'] if m['name']==fallen)
+            assert 0<sum(doc['accessors'][p['indices']]['count']//3 for p in body['primitives'])<2500,name
+        assert names==expected,names
     else:assert len(doc['meshes'])==1,name
     for mesh in doc['meshes']:
         for primitive in mesh['primitives']:

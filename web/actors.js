@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {Batch,pose,paint,rand} from './art.js'
+import {Batch,pose} from './art.js'
+import {Gore} from './gore.js'
 import {SPECIES,GUNS,ACTOR_SIZE,BOLT_SIZE,EVENT_SIZE,TITLE} from './runtime.js'
 
 const pi=Math.PI, tau=2*pi
@@ -8,30 +9,6 @@ const plane=new T.PlaneGeometry(1,1), ball=new T.IcosahedronGeometry(1,1)
 const flat=(x,y,h,r,a,b=a)=>pose(x,y,h,r,a,b,1,0,-pi/2)
 const offsets=[.23,.42,.37,.44,.37]
 const solid=(geo,props)=>new T.Mesh(geo,new T.MeshBasicMaterial(props))
-function spatter(seed,acid) {
-  const random=rand(seed)
-  return paint(384,(c,n)=>{
-    c.translate(n*.43,n*.5)
-    for(let i=0;i<165;i++){
-      const a=i<52?random()*tau:(random()-.5)*3
-      const d=(i<52?random()*.125:.08+.38*random())*n
-      const radius=n*(i===0?.146:i<52?.026+.056*random():.002+random()**3*.017)
-      const red=Math.floor(56+random()*54)
-      c.fillStyle=acid?'rgb('+(red+47)+','+(red+87)+',16)':'rgb('+red+',4,11)'
-      c.beginPath()
-      c.ellipse(Math.cos(a)*d,.65*Math.sin(a)*d,radius*(i>52?2.45:1.26),radius*(i===0?.83:.72),a,0,tau)
-      c.fill()
-    }
-    for(let i=0;i<22;i++){
-      c.rotate(random()*tau)
-      c.strokeStyle=acid?'#c5c944':'#860d12'
-      c.lineWidth=.95+random()*1.7
-      c.beginPath();c.moveTo(random()*53,8)
-      c.bezierCurveTo(57,13,76,17,random()*124,-1)
-      c.stroke()
-    }
-  })
-}
 export class Cast {
   constructor(scene,art,yard){
     this.scene=scene;this.art=art;this.yard=yard
@@ -43,7 +20,7 @@ export class Cast {
     }
     this.walk=SPECIES.map(k=>art[k+'Motion'].map(m=>batch(m,320,true)))
     this.stand=SPECIES.map(k=>batch(art[k],320,true))
-    this.feet=SPECIES.map(k=>batch(art[k],36,false))
+
     this.hero=[art.Operator,...art.OperatorMotion].map(m=>{
       // Clone only the transforms. Geometry and all PBR maps remain shared.
       const copy=m.clone();copy.visible=false;scene.add(copy)
@@ -54,21 +31,20 @@ export class Cast {
     })
     this.muzzle=batch(art.Muzzle,2)
     this.shells=batch(art.Case,180)
-    this.bone=[batch(art.Foreleg,100),batch(art.Jaw,130)]
-    this.blood=[0,1].map(acid=>[0,1,2].map(n=>batch(solid(plane,{
-      color:acid?0xc1cf69:0xa2959a,map:spatter(651+n,acid),transparent:true,
-      depthWrite:false,alphaTest:.06,polygonOffset:true,polygonOffsetFactor:-2
-    }),440)))
-    this.shadow=batch(solid(plane,{map:yard.glow,color:0x030308,transparent:true,opacity:.93,depthWrite:false}),360)
-    this.gore=[0x94081a,0xc0e22c].map(color=>batch(solid(ball,{color}),650))
-    this.ammo=batch(solid(ball,{color:0xc9f63e}),320)
+    this.gore=new Gore((source,n)=>batch(typeof source==='string'?art[source]:source,n),yard.stains)
+    this.shadow=batch(solid(plane,{map:yard.glow,color:0x030308,transparent:true,opacity:.93,depthWrite:false}),1100)
+    this.ammo=batch(new T.Mesh(ball,new T.MeshStandardMaterial({
+      color:0x9aca31,emissive:0x58730c,emissiveIntensity:.75,roughness:.17
+    })),1280)
+    this.aura=batch(solid(plane,{map:yard.glow,color:0xb8ea4c,transparent:true,opacity:.39,
+      blending:T.AdditiveBlending,depthWrite:false}),320)
     this.fire=batch(solid(ball,{color:0xff9f38}),200)
     this.spark=batch(solid(new T.BoxGeometry(1,1,1),{color:0xffdd99}),260)
     this.warning=batch(solid(new T.BoxGeometry(1,1,1),{color:0xff8e47}),160)
     this.reset()
   }
   reset(){
-    this.stains=[];this.traces=[];this.hot=[];this.cases=[];this.wounds=[]
+    this.gore.reset();this.traces=[];this.hot=[];this.cases=[]
     this.burst=null;this.yard.flash.intensity=0;this.kick=0
   }
   read(state,audio){
@@ -89,15 +65,11 @@ export class Cast {
           }
         }
         if(gun!==4)this.traces.push({x,y,t,dx:dx-x,dy:dy-y})
-      }else if(what===1){
-        const seed=(this.stains.length*37+Math.round(x*391+y*97))>>>0
-        this.stains.push({x,y,t,yaw,gun,kind,seed})
-        if(this.stains.length>420)this.stains.shift()
-        this.wounds.push({x,y,t,yaw,kind,n:11})
-        if(!hit){audio.play('hit',.58);hit=true}
-      }else if(what===2)this.wounds.push({x,y,t,yaw,kind,n:5})
-      else if(what===3){this.hot.push({x,y,t});audio.play('thump',.54,.8);this.kick=1.2}
-      else if(what===4)this.wounds.push({x,y,t,yaw:0,kind:2,n:11})
+      }else if(what===1||what===2){
+        this.gore.impact(x,y,t,yaw,gun,kind,what===1)
+        if(!hit){audio.play('hit',what===1?.59:.31,what===1?.97:1.13);hit=true}
+      }else if(what===3){this.hot.push({x,y,t});audio.play('thump',.54,.8);this.kick=1.2}
+      else if(what===4)this.gore.impact(x,y,t,0,0,2,false,true)
       else if(what===5)audio.play('snarl',.62)
     }
   }
@@ -150,16 +122,24 @@ export class Cast {
       if(isRocket){
         this.fire.add(pose(x,y,.87,a,.38,.085,.085))
         this.spark.add(pose(x-f[j+2]*.67,y-f[j+3]*.67,.87,a,.95,.036,.036))
-      }else this.ammo.add(pose(x,y,.65,a,.175,.125,.125))
+      }else {
+        this.ammo.add(pose(x,y,.65,a,.2,.117,.117))
+        this.aura.add(flat(x,y,.64,a,1.32,.82))
+        for(let i=1;i<=3;i++){
+          const d=i*.124+.12
+          const r=.079-i*.018
+          this.ammo.add(pose(x-f[j+2]*d,y-f[j+3]*d,.64+.04*Math.sin(i+t*20),a,r*2,r,r))
+        }
+      }
     }
-    this.paintImpacts(t,inSight)
+    this.paintImpacts(t,inSight,s)
     for(const b of this.groups)b.flush()
   }
-  paintImpacts(time,inSight){
+  paintImpacts(time,inSight,s){
     const light=this.yard.flash
     light.intensity=0
     const shot=this.burst
-    if(shot && time-shot.t<.077){
+    if(shot && time-shot.t<.077 && Math.cos(shot.a)*s.ax+Math.sin(shot.a)*s.ay>.9){
       const life=1-(time-shot.t)/.077
       if(life>.18)this.muzzle.add(pose(shot.x,shot.y,1.43,shot.a,(shot.gun===1?1.75:1.05)*Math.sqrt(life)))
       light.position.set(shot.x,1.61,-shot.y)
@@ -173,34 +153,7 @@ export class Cast {
       const u=((time-tr.t)/.078*(d-len)+len*.5)/d
       this.spark.add(pose(tr.x+tr.dx*u,tr.y+tr.dy*u,1.43-.78*u,a,len,.015,.017,-Math.atan(.78/d)))
     }
-    for(let j=0;j<this.stains.length;j++){
-      const {x,y,t,yaw,gun,kind,seed}=this.stains[j]
-      if(!inSight(x,y))continue
-      const age=time-t,flight=Math.min(.64,age),heavy=gun===1||gun>2,acid=kind===2
-      const size=(gun===4?4.7:heavy?3.7:2.86)*Math.min(1,.31+3.2*age)
-      this.blood[+acid][seed%3].add(flat(x,y,.021+(seed%13)*.0004,yaw+(seed%8)*.071,size,size*.89))
-      if(this.stains.length-j>34)continue
-      if(heavy){
-        for(let i=0;i<(gun===4?4:2);i++){
-          const a=yaw+(gun===4?i*1.56:i*1.2-.6),len=(1.03+.46*i)*flight
-          const z=Math.max(.102,.58+1.94*flight-4.9*flight*flight)
-          this.bone[i%2].add(pose(x+Math.cos(a)*len,y+Math.sin(a)*len,z,a,.76,.76,.76,9*flight,7*flight))
-        }
-      } else {
-        const f=Math.min(1,age*4.8)
-        this.feet[kind].add(pose(x+Math.cos(yaw)*f*.54,y+Math.sin(yaw)*f*.54,(kind===1?.35:.19)*f,
-          yaw+pi,1,1-.42*f,.79,f*.03,-1.51*f))
-      }
-    }
-    while(this.wounds.length&&time-this.wounds[0].t>.38)this.wounds.shift()
-    for(const w of this.wounds){
-      const age=time-w.t
-      for(let j=0;j<w.n;j++){
-        const a=w.yaw+(j-w.n*.5)*.49,dist=age*(3.3+(j*13%8)*.77)
-        const z=Math.max(.041,.68+(j%5)*age*.46-7.5*age*age)
-        this.gore[+(w.kind===2)].add(pose(w.x+Math.cos(a)*dist,w.y+Math.sin(a)*dist,z,a,.06+.008*j,.035,.038))
-      }
-    }
+    this.gore.draw(time,inSight,this.shadow)
     for(const c of this.cases){
       const dt=Math.min(.77,time-c.t)
       this.shells.add(pose(c.x+1.56*Math.cos(c.a)*dt,c.y+1.56*Math.sin(c.a)*dt,

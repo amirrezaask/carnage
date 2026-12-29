@@ -60,7 +60,7 @@ pub struct Projectile {
 pub enum Effect {
     Shot(V, V, usize),
     Death(V, V, usize, Kind),
-    Wound(V, V, Kind),
+    Wound(V, V, usize, Kind),
     Blast(V),
     Acid(V),
     Hit(V),
@@ -252,6 +252,9 @@ impl Arena {
                 .push(Effect::Shot(start, start + self.aim, slot));
             return;
         }
+        // A pellet fan can hit one target several times. Give every surviving
+        // target one exit spray per trigger pull, independent of the hit flash.
+        let mut wounded = [None; GUNS[SHOTGUN].pellets as usize];
         for i in 0..gun.pellets {
             let offset = if gun.pellets == 1 {
                 self.dice.range(-gun.spread, gun.spread)
@@ -280,10 +283,20 @@ impl Arena {
             if let Some(index) = target {
                 let e = &mut self.foes[index];
                 e.hp -= damage;
-                if e.hurt <= 0. && e.hp > 0. {
-                    self.events.push(Effect::Wound(e.pos, ray, e.kind));
+                if !wounded[..usize::from(i)]
+                    .iter()
+                    .flatten()
+                    .any(|&(j, _)| j == index)
+                {
+                    wounded[usize::from(i)] = Some((index, ray));
                 }
                 e.hurt = 0.11;
+            }
+        }
+        for (index, ray) in wounded.into_iter().flatten() {
+            let e = &self.foes[index];
+            if e.hp > 0. {
+                self.events.push(Effect::Wound(e.pos, ray, slot, e.kind));
             }
         }
         self.resolve_kills(slot, self.aim, None);
@@ -374,6 +387,11 @@ impl Arena {
                     if (e.pos - hit.pos).sq() < 3.7 * 3.7 {
                         e.hp -= hit.damage;
                         e.hurt = 0.16;
+                        if e.hp > 0. {
+                            let outward = (e.pos - hit.pos).unit();
+                            self.events
+                                .push(Effect::Wound(e.pos, outward, ROCKET, e.kind));
+                        }
                     }
                 }
                 self.resolve_kills(ROCKET, hit.dir, Some(hit.pos));
