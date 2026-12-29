@@ -48,6 +48,33 @@ for path in sorted((project/'Intermediate'/'Exchange').glob('*.glb')):
         ue.log(f"Imported {target} {mesh.get_bounding_box()}")
     library.save_directory(folder,only_if_is_dirty=True,recursive=True)
 
+# Unreal 5.9 stores Nanite and instancing support on each material instance.
+# The shared glTF parents belong to the engine. Only override local instances.
+edit = ue.MaterialEditingLibrary
+usage = (ue.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES, ue.MaterialUsage.MATUSAGE_NANITE)
+surfaces = 0
+for asset in library.list_assets("/Game/Carnage/Models", recursive=True, include_folder=False):
+    if "/Materials/" not in asset:
+        continue
+    mat = library.load_asset(asset)
+    if not isinstance(mat, ue.MaterialInstanceConstant):
+        continue
+    if mat.get_name() in ("Small_Parts", "Slide_Magazine", "eyes", "flood_lights_glass"):
+        settings = mat.get_editor_property("base_property_overrides")
+        settings.set_editor_property("override_blend_mode", True)
+        settings.set_editor_property("blend_mode", ue.BlendMode.BLEND_OPAQUE)
+        mat.set_editor_property("base_property_overrides", settings)
+    for flag in usage:
+        edit.set_material_usage_override(mat, flag, True, True)
+    edit.update_material_instance(mat)
+    if not all(edit.has_material_usage(mat, flag) for flag in usage):
+        raise RuntimeError(f"Cannot use {asset} on an instanced mesh")
+    library.save_loaded_asset(mat,False)
+    surfaces += 1
+if surfaces < 30:
+    raise RuntimeError(f"Expected at least 30 different surfaces, got {surfaces}")
+ue.log(f"Carnage configured {surfaces} instanced material interfaces")
+
 for name in required:
     if not library.does_asset_exist(name):
         raise RuntimeError(f"Missing game asset {name}")
