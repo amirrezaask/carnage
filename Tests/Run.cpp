@@ -6,6 +6,12 @@ int main()
     using namespace Night;
     Run run;
     assert(!run.purchase(0));
+    for (const auto &gun : guns)
+    {
+        assert(gun.damageAt(0) == gun.damageAt(1));
+        for (int level = 1; level < 5; ++level)
+            assert(gun.damageAt(level + 1) > gun.damageAt(level));
+    }
     assert(run.shoot() == 36 && !run.shoot());
     for (int i = 1; i < 15; ++i)
     {

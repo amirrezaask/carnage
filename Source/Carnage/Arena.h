@@ -79,7 +79,7 @@ struct Shell
 };
 struct Trace
 {
-    Point end;
+    Point start, end;
     float time;
 };
 struct Arena
@@ -132,6 +132,10 @@ struct Arena
             auto eject = aim.turn(1.43f + std::sin(float(shells.size()) * .79f) * .41f);
             shells.push_back({player + aim * 37, eject * 175});
         }
+        // Preserve the firing point for every pellet. Rapid mouse turns
+        // should never drag the tail of a previous round across the screen.
+        constexpr float barrel[] = {35, 96, 88, 103, 103};
+        const Point start = player + aim * barrel[run.selected] + Point{-aim.y, aim.x} * 6;
         for (int i = 0; i < gun.pellets; ++i)
         {
             float offset = gun.pellets == 1
@@ -153,7 +157,7 @@ struct Arena
                 distance = along;
             }
             const auto end = player + ray * distance;
-            traces.push_back({end, .07f});
+            traces.push_back({start, player + ray * std::min(distance, 2650.f), .07f});
             if (!target)
                 continue;
             if (run.selected == 4)

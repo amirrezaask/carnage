@@ -271,11 +271,15 @@ void AStormMode::BuildYard()
                 continue;
             }
             Place(Turbine, R.RotateVector({3130, Y, 0}), R.Yaw);
-            Place(Pipe, R.RotateVector({3050, Y - 300, 415}), R.Yaw + 90, 7.f, -90);
+            // Run the return pipes behind the fan housings, leaving their
+            // blades and warning cages visible from the fixed camera.
+            Place(Pipe, R.RotateVector({3290, Y - 300, 598}), R.Yaw + 90, 7.f, -90);
+            Place(Pipe, R.RotateVector({3420, Y - 300, 450}), R.Yaw + 90, 7.f, -90);
+            Place(Pipe, R.RotateVector({3520, Y - 300, 285}), R.Yaw + 90, 7.f, -90);
             Lamp(World, R.RotateVector({2970, Y - 275, 256}), {1, .32f, .065f}, 12700, 990);
-            Vents->AddInstance(FTransform(Billboard, R.RotateVector({2842, Y, 143}), FVector(7.7, 4, 1)));
+            Vents->AddInstance(FTransform(Billboard, R.RotateVector({2795, Y, 112}), FVector(6.9, 3.2, 1)));
             Vents->AddInstance(
-                FTransform(Billboard, R.RotateVector({2920, Y - 163, 232}), FVector(6.7, 4.6, 1)));
+                FTransform(Billboard, R.RotateVector({2890, Y - 163, 191}), FVector(5.8, 3.35, 1)));
             if (I % 2 == 0)
             {
                 Place(DepotCrate, R.RotateVector({2990, Y, 0}), R.Yaw, 1.43f);
@@ -465,7 +469,10 @@ void AStormMode::Tick(float Seconds)
     const float Distance = (Field.player - BeforeMove).length();
     bWalking = Distance > .01f;
     if (bWalking)
-        FootCycle = FMath::Fmod(FootCycle + Distance / 253.f, 1.f);
+    {
+        const float Travel = (Field.player - BeforeMove).dot(Field.aim) < 0 ? -Distance : Distance;
+        FootCycle = FMath::Fmod(1.f + FootCycle + Travel / 253.f, 1.f);
+    }
     auto Play = [this](int Index, float Gain, float Pitch) {
         if (Effects[Index])
             UGameplayStatics::PlaySound2D(this, Effects[Index], Gain, Pitch * FMath::FRandRange(.94f, 1.06f));
@@ -525,7 +532,17 @@ void AStormMode::DrawWorld()
         const int Motion = Stride(Id, int(E.stride * 12) % 12);
         Piece(Standing ? Id : Motion, Base, FVector(100), R);
         if (E.leap > .46f)
-            Piece(Brass, Base + At(E.direction * 310, 6), {620, 4, 3}, At(E.direction, 0).Rotation());
+        {
+            // Short converging strokes warn of a leap without drawing a
+            // false bullet trail through the player in a crowded wave.
+            const auto Heading = At(E.direction, 0).Rotation();
+            const auto Tip = Base + At(E.direction * 208, 6);
+            for (int Side : {-1, 1})
+            {
+                const FRotator Slash(0, Heading.Yaw + Side * 24, 0);
+                Piece(Brass, Tip - Slash.Vector() * 34, {68, 3, 2}, Slash);
+            }
+        }
     }
     if (Field.run.phase == Night::Phase::Shop)
     {
@@ -663,12 +680,11 @@ void AStormMode::DrawImpacts()
         }
     }
     const auto Look = At(Field.aim, 0).Rotation();
-    constexpr float Barrel[] = {35, 96, 88, 103, 103};
-    const auto A = At(Field.player, 143) + Look.RotateVector({Barrel[Field.run.selected], 6, 0});
-    if (!Field.traces.empty())
-        Piece(FlashMesh, A, Look, Field.run.selected == 1 ? 1.6 : .83);
+    if (!Field.traces.empty() && Field.traces.back().time > .036f)
+        Piece(FlashMesh, At(Field.traces.back().start, 143), Look, Field.run.selected == 1 ? 1.6 : .83);
     for (const auto &Tr : Field.traces)
     {
+        const auto A = At(Tr.start, 143);
         const FVector Delta = At(Tr.end, 65) - A;
         const FVector Span = Delta.GetSafeNormal() * FMath::Min(Delta.Size(), 192.);
         const auto Start = A + (Delta - Span) * (1. - Tr.time / .07);
@@ -787,6 +803,17 @@ void AStormHUD::DrawHUD()
     }
     TextAt(TEXT("ARMORY"), Left, Top, 1.7f, White);
     TextAt(FString::Printf(TEXT("$%d"), Run.cash), Left + 560 * S, Top, 1.45f, Amber);
+    const int Slot = Mode->Highlight;
+    const auto &Gun = Night::guns[Slot];
+    const int Level = Run.level[Slot];
+    const float Damage = Gun.damageAt(Level);
+    FString Details = FString::Printf(TEXT("%.1f damage"), Damage);
+    if (Level > 0 && Level < 5)
+        Details += FString::Printf(TEXT("  to  %.1f"), Gun.damageAt(Level + 1));
+    if (Gun.pellets > 1)
+        Details += FString::Printf(TEXT("  ×  %d pellets"), Gun.pellets);
+    Details += FString::Printf(TEXT("      /      %d rounds"), Gun.capacity);
+    TextAt(Details, Left, Top + 52 * S, .68f, Amber);
     for (int I = 0; I < 5; ++I)
     {
         const float Y = Top + (90 + I * 62) * S;
@@ -803,7 +830,7 @@ void AStormHUD::DrawHUD()
                Left + 492 * S, Y, .85f, Run.cash >= Run.price(I) ? Amber : White);
     }
     if (Mode->NoticeTime > 0)
-        TextAt(Mode->Notice, Left + 290 * S, Top + 10 * S, .78f, Amber);
+        TextAt(Mode->Notice, Left + 278 * S, Top + 10 * S, .75f, Amber);
     TextAt(TEXT("1-5   Select       ENTER   Buy or upgrade       SPACE   Next wave"), Left, Top + 428 * S,
            .8f, White);
 }

@@ -12,6 +12,10 @@ struct Gun
     int price, capacity;
     float interval, damage, spread;
     int pellets;
+    float damageAt(int level) const
+    {
+        return damage * (1 + .35f * (std::max(1, level) - 1));
+    }
 };
 
 inline constexpr Gun guns[] = {{"Pistol", 0, 15, .24f, 36, 0, 1},
@@ -112,7 +116,7 @@ struct Run
         }
         --rounds[selected];
         cooldown = guns[selected].interval;
-        return guns[selected].damage * (1 + .35f * (level[selected] - 1));
+        return guns[selected].damageAt(level[selected]);
     }
 };
 

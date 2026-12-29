@@ -18,6 +18,9 @@ int main()
     test.foes = {{{200, 0}, Kind::Runner, 30}, {{100, 0}, Kind::Runner, 30}};
     test.fire();
     assert(test.foes.size() == 1 && test.foes[0].pos.x == 200);
+    assert(test.traces.size() == 1 && test.traces.front().end.x == 100);
+    test.advance(.01f, {1, 0}, {0, 1}, false);
+    assert(test.traces.front().start.x == 35 && test.traces.front().start.y == 6);
     test.advance(.25f, {}, {1, 0}, true);
     assert(test.run.phase == Phase::Shop && test.stains.size() == 2);
     test.run.cash = 1200;
