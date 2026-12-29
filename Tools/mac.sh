@@ -19,9 +19,26 @@ case "${1:-play}" in
     *) echo "Use build, import, review, play or editor" >&2; exit 2 ;;
 esac
 python3 Tools/guard.py bash "$build" CarnageEditor Mac Development -Project="$project" -MaxParallelActions=4 -WaitMutex
+if [[ "${1:-play}" == build ]]; then exit 0; fi
+
+# Keep hand-edited content outside the generated directories. An interrupted
+# import leaves no receipt, so the next run can finish the job.
+receipt="Saved/ImportedAssets.txt"
+if [[ "${1:-play}" == import || ! -s "$receipt" ]] || ! python3 -c '
+from pathlib import Path
+import sys
+files=Path(sys.argv[1]).read_text().splitlines()
+sys.exit(not files or not all(Path(f).is_file() for f in files))
+' "$receipt"; then
+    if [[ ! -s Intermediate/Exchange/OperatorMotion.glb ]]; then
+        python3 Tools/guard.py bash Tools/model.sh
+    fi
+    python3 Tools/check_art.py
+    python3 Tools/guard.py "$editor" "$project" -run=pythonscript -script="$PWD/Tools/import_assets.py" -unattended -nullrhi -nosound -stdout
+    [[ -s "$receipt" ]] || { echo "Unreal did not confirm the asset import." >&2; exit 1; }
+fi
 case "${1:-play}" in
-    import) python3 Tools/check_art.py
-        exec python3 Tools/guard.py "$editor" "$project" -run=pythonscript -script="$PWD/Tools/import_assets.py" -unattended -nullrhi -nosound -stdout ;;
+    import) exit 0 ;;
     review) mkdir -p Saved/Screenshots
         exec python3 Tools/guard.py "$editor" "$project" -game -windowed -ResX=1920 -ResY=1080 -CarnageReview -Unattended -NoSound -NoSplash -stdout -NoVSync -NoScreenMessages -NoBackgroundThrottling ;;
     play) exec "$editor" "$project" -game -windowed -ResX=1600 -ResY=900 ;;

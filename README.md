@@ -4,6 +4,8 @@ A Mac-first Unreal Engine 5.9 arena shooter in a rain-soaked industrial yard. Th
 
 ## Local workflow
 
+Run `Tools/mac.sh play` to build and play. The first run prepares missing Blender exchange files and imports game content. Keep hand-made Unreal assets outside Content/Carnage/Models and Content/Carnage/Audio. These generated folders are local to each checkout.
+
 From the repository root, use `Tools/test.sh` for the portable C++ simulation checks. These run without Unreal. The Mac script uses Xcode.app for this process only. Override UE_ROOT if the engine lives outside /Users/Shared/Epic Games/UE_5.9.
 
 1. `Tools/model.sh` prepares GLB exchange files from Blender 4.5 in Intermediate/Exchange. Use `Tools/model.sh preview` to also save a packed Blender scene and render a reference frame in Intermediate. This offline study uses the game assets with separate studio lights, steam and rain.

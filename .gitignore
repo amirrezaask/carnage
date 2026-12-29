@@ -9,3 +9,6 @@ Saved/
 .DS_Store
 *.blend[0-9]*
 __pycache__/
+# Rebuilt from Art and Intermediate/Exchange by Tools/mac.sh
+/Content/Carnage/Models/
+/Content/Carnage/Audio/
