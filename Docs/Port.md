@@ -16,3 +16,5 @@ The matching artwork and mechanics are the acceptance criteria. The previous ren
 3. Give each newcomer a distinct attack or movement pattern. Mix exposed, plated and helmeted enemies as the run progresses. Break off armor under fire and provide readable warnings for high-damage attacks.
 4. Preserve fallen bodies and fragments through the last wave, including off-camera kills, at a bounded render cost. Test a run beyond the old 768-body cutoff, verify reset and profile a crowded frame.
 5. Replay a full purchase and deployment in the browser, compare the standalone and Mac packages and record the updated combat.
+
+The [Blackout plan](Blackout.md) covers the next update, including the street, four more creatures and rechargeable abilities.

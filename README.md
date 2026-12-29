@@ -1,8 +1,10 @@
-# Carnage
+# Carnage · Blackout
 
-A single-player, fixed-isometric survival shooter. Rust runs combat and weather in WebAssembly. Three.js draws the yard and the credited Blender cast. The Mac app uses the system WebKit runtime.
+![Mercer Street in the rain at the title screen](Docs/MercerStreet.jpg)
 
-See the [brief](Docs/Intent.md), [implementation plan](Docs/Port.md), [swarm and weapon balance](Docs/Swarm.md), [model credits](Art/Cast/CREDITS.md) and [environment sources](Art/README.md).
+A single-player, fixed-isometric survival shooter. On Mercer Street you can see a few metres around your boots, the street in your flashlight beam and whatever the next lightning flash reveals. Twelve kinds of mutant hunt you through a ruined intersection in the rain.
+
+Rust runs combat and weather in WebAssembly. Three.js draws the street and the Blender cast. The Mac app uses the system WebKit runtime. See the [brief](Docs/Intent.md), [Blackout plan](Docs/Blackout.md), [swarm and weapon balance](Docs/Swarm.md), [model credits](Art/Cast/CREDITS.md) and [environment and audio credits](Art/README.md).
 
 ## Run locally
 
@@ -15,9 +17,22 @@ npm run build
 npm run dev
 ```
 
-Open [the local game](http://127.0.0.1:4173/). Press Enter to deploy. Move with WASD, aim with the mouse, fire with the left button and reload with R. Use the wheel to zoom, 1–5 to change weapons and P or Escape to pause. In the armory, Enter buys or improves the selected weapon and Space starts the next wave. From the title press C to examine the models. M toggles music, F toggles effects and L toggles lightning.
+Open [the local game](http://127.0.0.1:4173/). Press Enter to deploy. This game contains graphic gore and lightning flashes. Press L to switch lightning off, including on the title screen.
 
-In the field guide, use the arrow keys to browse. Select a monster and press 1, 2 or 3 for bare, plated or elite. Drag to turn it, use the wheel to zoom and press Space to toggle rotation. The first plates appear in wave 3 and the first helmets in wave 7. Debris and blood stay in the yard through armory visits until the run ends.
+## Controls
+
+| Action | Control |
+| --- | --- |
+| Move, aim and shoot | WASD, point the mouse, hold the left button |
+| Reload, switch weapon, zoom | R, 1–5, mouse wheel |
+| Airstrike | Q locks a line of six bombs along your aim. Recharges in 150 seconds. |
+| Shockwave | E clears webs and nearby shots, then pushes and stuns survivors. Recharges in 120 seconds. |
+| Pause, music, sound effects, lightning | P or Escape, M, F, L |
+| Select, buy or upgrade, start next wave | 1–5, Enter, Space in the armory |
+
+Both support abilities start ready. They recharge during combat and carry their progress into the next wave. Touch controls use the left stick to move and the right stick to aim and shoot. Tap a support icon to activate it.
+
+Press C at the title to open the field guide. Use the arrow keys to browse. Select a monster and press 1, 2 or 3 for bare, plated or elite. Drag to turn it, use the wheel to zoom and press Space to toggle rotation. Plates appear in wave 3 and helmets in wave 7. Debris and blood stay on the street until the run ends.
 
 ## Open in a browser without a server
 
@@ -31,4 +46,13 @@ In the field guide, use the arrow keys to browse. Select a monster and press 1, 
 
 `cargo test` runs the Rust rules. `npm test` builds the review version, exercises the WebAssembly interface, replays a wave and checks long-run effects. `npm run dev -- --review` serves the review build. Append `?trial=wave` to replay the first wave and open the armory or `?trial=swarm` for a 240-creature test. Release builds exclude these fixtures. To compare weapon progression with the release simulation, run `npm run build` then `node Tools/balance.mjs`.
 
-For native testing use `npm run mac -- review`, then `python3 Tools/guard.py dist/qa/Carnage.app/Contents/MacOS/Carnage stills` for game frames in `dist/checks`. Replace `stills` with `armor` for all 24 fittings, `persistence` for the 1,040-kill comparison, `stress` for a timed 240-creature encounter with 320 existing kills, or `clip dist/reel` for a 16-second combat replay with audio. Keep the window visible during timing runs because WebKit suspends animation when the app is covered.
+For native testing use `npm run mac -- review`, then `python3 Tools/guard.py dist/qa/Carnage.app/Contents/MacOS/Carnage stills` for game frames in `dist/checks`. Other review modes include the following.
+
+| Mode | Checks |
+| --- | --- |
+| `blackout`, `support` | Opposite aim directions, lightning on and off, gunship trajectory, shockwave and recharge |
+| `armor`, `arrivals` | All 36 fittings or one sheet for the four new creatures |
+| `compact`, `phone`, `landscape`, `desktop` | Layout and support button hit targets in WebKit |
+| `persistence` | 1,040 kills followed by a fresh deployment |
+| `stress` | Timed 240-creature encounter with 320 existing kills. Keep the window visible. |
+| `clip dist/reel` | 16-second combat replay and the game's own stereo mix |
