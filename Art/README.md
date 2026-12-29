@@ -30,3 +30,5 @@ Blender 4.5 imports the following [CC0 assets](https://polyhaven.com/license) fr
 Turbine Yard is an original 102.4-second instrumental metal cue generated for Carnage with Sound. It plays during combat. The title and armory use a quieter electronic cue. Weapons combine new Sound recordings with the original Carnage effects, trimmed, layered and levelled for different firing rates. The rotary weapon has separate spin and wind-down layers.
 
 Blackout adds two original Sound cues for the gunship flyover and the shockwave. Both are high-pass filtered, levelled and resampled to stereo 32 kHz for the effects bus.
+
+The Hound, Weaver, Husk and Shade have four original Sound warning calls. Each was edited for attack timing and mixed down to mono at 32 kHz. Web Audio places the call to the left or right of the operator in camera space.

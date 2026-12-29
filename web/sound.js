@@ -1,8 +1,15 @@
 import {binary} from './art.js'
-import {AUDIO,COMBAT,TITLE,SHOP} from './runtime.js'
+import {AUDIO,COMBAT,TITLE,SHOP,ACTOR_SIZE,SPECIES} from './runtime.js'
 
 const shots=['pistol','scatter','rifle','rotary','launch']
 const levels=[.62,.66,.33,.2,.74]
+const warnings={
+  Hound:{name:'hound',gain:.67,interval:.79},
+  Weaver:{name:'weaver',gain:1.04,interval:.66},
+  Husk:{name:'husk',gain:.85,interval:.48},
+  Shade:{name:'shade',gain:.57,interval:2.5}
+}
+const cues=SPECIES.map(k=>warnings[k])
 
 export class Sound {
   constructor(){
@@ -16,6 +23,9 @@ export class Sound {
     this.lastRain=-1
     this.lastShot=-1
     this.motor=null
+    this.alerts=new Set()
+    this.previousAlerts=new Set()
+    this.silenceUntil=new Float32Array(SPECIES.length)
   }
 
   start(){
@@ -82,10 +92,12 @@ export class Sound {
     const support=name==='flight'||name==='shock'
     const destination=name==='pulse'||name==='metal'?this.score:weapon?this.barrel:support?this.fx:this.field
     src.connect(g)
-    if(name==='flight'&&this.ctx.createStereoPanner){
+    if(across&&this.ctx.createStereoPanner){
       const pan=this.ctx.createStereoPanner()
-      pan.pan.setValueAtTime(-.67*across,this.now)
-      pan.pan.linearRampToValueAtTime(.67*across,this.now+1.27)
+      if(name==='flight'){
+        pan.pan.setValueAtTime(-.67*across,this.now)
+        pan.pan.linearRampToValueAtTime(.67*across,this.now+1.27)
+      }else pan.pan.setValueAtTime(across,this.now)
       g.connect(pan).connect(destination)
     }else g.connect(destination)
     if(support){
@@ -144,12 +156,40 @@ export class Sound {
     this.scoreMix()
   }
 
+  // Use the simulation's windups. A Shade has no windup, so it calls once
+  // when it gets close. Listen beyond the visible area even at maximum zoom.
+  threats(s){
+    const previous=this.alerts
+    this.alerts=this.previousAlerts
+    this.previousAlerts=previous
+    this.alerts.clear()
+    const data=s.raw
+    for(let i=s.actorsAt;i<s.boltsAt;i+=ACTOR_SIZE){
+      const kind=data[i+4],cue=cues[kind]
+      if(!cue||data[i+12]>0)continue
+      const dx=data[i]-s.x,dy=data[i+1]-s.y
+      const d2=dx*dx+dy*dy
+      if(cue===warnings.Shade?d2>64:data[i+6]<=0)continue
+      const id=data[i+8]
+      this.alerts.add(id)
+      // Suppress a chorus from simultaneous attackers, without replaying
+      // an old warning halfway through an attack when that gate opens.
+      if(previous.has(id)||s.time<this.silenceUntil[kind])continue
+      const distance=Math.sqrt(d2)
+      const pan=.83*(dx-dy)*Math.SQRT1_2/Math.max(1,distance)
+      this.play(cue.name,cue.gain*(1-.043*distance),1,false,pan)
+      this.silenceUntil[kind]=s.time+cue.interval
+    }
+  }
+
   mix(s){
     if(s.phase!==this.phase){
       this.phase=s.phase
+      this.previousAlerts.clear();this.alerts.clear();this.silenceUntil.fill(0)
       this.scoreMix()
     }
     if(!this.ctx)return
+    if(s.phase===COMBAT&&this.effects)this.threats(s)
     if(this.storm&&Math.abs(this.lastRain-s.rain)>.01){
       this.lastRain=s.rain
       this.storm.gain.setTargetAtTime(.22+s.rain*2.35,this.now,.35)
