@@ -32,4 +32,4 @@ AMIRREZA approved this version on 2026-12-29. Blackout ships as 0.3.0 and keeps 
 
 The Mac test uses a 1920 × 1080 drawing buffer, a 30-frame warmup and 180 measured frames. Three runs with 320 earlier kills averaged 235.55 visible attackers and 60.35–60.86 frames per second on the M5 Pro. The 95th percentile frame time ranged from 22 to 24 ms. These are measurements from a scripted encounter in the native review build. The release excludes the test controls.
 
-The capture uses the game’s WebAssembly simulation, the ordinary weapon rules and a scripted mix of movement, aim, manual fire and support. It opens on a populated wave 14 with level-three gear. The 16-second replay ends with 107 kills and 55 health.
+The capture uses the game’s WebAssembly simulation, the ordinary weapon rules and a scripted mix of movement, aim, manual fire and support. It opens on wave 14 with 86 attackers already deployed and weapons at levels four and five. The 16-second replay ends with 107 kills and 55 health.
