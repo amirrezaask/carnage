@@ -325,6 +325,24 @@ void AStormMode::Tick(float Seconds)
         return;
     if (bReadyScreen)
     {
+        if (Press(EKeys::C))
+        {
+            InspectIndex = InspectIndex < 0 ? 0 : -1;
+            InspectYaw = 137;
+            InspectZoom = 1;
+            if (InspectIndex < 0)
+            {
+                View->SetActorLocationAndRotation(At(Field.player, 80) - Angle.Vector() * 4600, Angle);
+                View->GetCameraComponent()->SetOrthoWidth(Zoom);
+                Gunlight->GetLightComponent()->SetIntensity(0);
+                Gunlight->GetLightComponent()->SetLightColor(FLinearColor(1, .37f, .06f));
+            }
+        }
+        if (InspectIndex >= 0)
+        {
+            Inspect(PC, Seconds);
+            return;
+        }
         if (Press(EKeys::Enter) || Press(EKeys::LeftMouseButton))
         {
             bReadyScreen = false;
@@ -454,6 +472,57 @@ void AStormMode::DrawWorld()
     for (const auto &B : Field.acid)
         Piece(Bile, At(B.pos, 66), {32, 32, 32});
     DrawImpacts();
+    UploadPoses();
+}
+
+void AStormMode::Inspect(APlayerController *PC, float Seconds)
+{
+    auto Press = [PC](FKey Key) { return PC->WasInputKeyJustPressed(Key); };
+    const int Delta = Press(EKeys::Right) - Press(EKeys::Left);
+    if (Delta)
+    {
+        InspectIndex = (InspectIndex + Delta + 10) % 10;
+        InspectYaw = 137;
+        InspectZoom = 1;
+    }
+    const int Turn = PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A);
+    InspectYaw += Turn * Seconds * 105;
+    InspectZoom = FMath::Clamp(InspectZoom + .1f * (Press(EKeys::MouseScrollDown) -
+                                                 Press(EKeys::MouseScrollUp)), .43f, 1.4f);
+    const int Id = Soldier + InspectIndex;
+    auto *Mesh = Meshes[Id]->GetStaticMesh().Get();
+    if (!Mesh)
+        return;
+
+    // Present all ten pieces in the yard. Frame their real bounds so even the
+    // sidearm fills the view, without changing the combat camera or asset.
+    const FBox Bounds = Mesh->GetBoundingBox();
+    const FVector Size = Bounds.GetSize();
+    const bool Weapon = Id >= Sidearm;
+    const double Scale = Weapon ? 210. / Size.GetMax() : 1.;
+    const FRotator Rotation(0, InspectYaw + (Weapon ? 0 : 35), 0);
+    const FRotator Orbit(Weapon ? -13 : -21, 45, 0);
+    const float Width = InspectZoom * FMath::Max(Size.GetMax() * 1.75, Size.Z * 2.46) * Scale;
+    const FVector Subject = At(Field.player, Weapon ? 140 : Size.Z * .5);
+    const FVector Origin = Subject - Rotation.RotateVector(Bounds.GetCenter() * Scale);
+    const FVector Focus = Subject - Orbit.RotateVector({0, Width * .098, 0});
+    View->SetActorLocationAndRotation(Focus - Orbit.Vector() * 2800, Orbit);
+    View->GetCameraComponent()->SetOrthoWidth(Width);
+    Mist->GetComponent()->SetFogDensity(.011f);
+    Moon->GetLightComponent()->SetIntensity(2.2f);
+    Gunlight->SetActorLocation(Subject + FVector(-50, -218, 172));
+    Gunlight->GetLightComponent()->SetLightColor(FLinearColor(1, .87f, .75f));
+    Gunlight->GetLightComponent()->SetIntensity(2650);
+    for (auto &List : Poses)
+        List.Reset();
+    Poses[Id].Emplace(Rotation, Origin, FVector(Scale));
+    if (Id == Soldier)
+        Poses[Carbine].Emplace(Rotation, Origin + Rotation.RotateVector({37, 6, 145}), FVector(1));
+    UploadPoses();
+}
+
+void AStormMode::UploadPoses()
+{
     for (int I = Soldier; I < PartCount; ++I)
     {
         auto *M = Meshes[I].Get();
@@ -556,6 +625,27 @@ void AStormHUD::DrawHUD()
     auto TextAt = [&](FString Label, float X, float Y, float Scale, FLinearColor Color) {
         DrawText(Label, Color, X, Y, GEngine->GetLargeFont(), Scale * S);
     };
+    if (Mode->InspectIndex >= 0)
+    {
+        constexpr const TCHAR *Titles[] = {
+            TEXT("OPERATOR"), TEXT("RUNNER"), TEXT("BRUTE"), TEXT("SPITTER"), TEXT("LEAPER"),
+            TEXT("SIDEARM"), TEXT("SHOTGUN"), TEXT("RIFLE"), TEXT("MINIGUN"), TEXT("LAUNCHER")};
+        constexpr const TCHAR *Artists[] = {
+            TEXT("SpatialNeglect"), TEXT("DM-913"), TEXT("DJMaesen"), TEXT("Timsblends"),
+            TEXT("legitbanana"), TEXT("Urpo"), TEXT("Johan Pindeville"), TEXT("SpatialNeglect"),
+            TEXT("Alexander_Borisevich"), TEXT("Tactical_Beard")};
+        const int I = Mode->InspectIndex;
+        const float X = 43 * S;
+        DrawRect(Ink, 0, H - 192 * S, 417 * S, 192 * S);
+        DrawRect(Amber, X, H - 158 * S, 31 * S, 4 * S);
+        TextAt(FString::Printf(TEXT("FIELD FILE    /    %02d    OF    10"), I + 1),
+               X + 45 * S, H - 167 * S, .7f, Amber);
+        TextAt(Titles[I], X, H - 136 * S, 1.56f, White);
+        TextAt(FString::Printf(TEXT("%s    /    CC BY 4.0"), Artists[I]), X, H - 81 * S, .64f, White);
+        TextAt(TEXT("LEFT / RIGHT    Browse        C    Return"), X, H - 44 * S, .69f, Amber);
+        TextAt(TEXT("A / D    Rotate       Wheel    Zoom"), X, 27 * S, .76f, White);
+        return;
+    }
     for (int I = 0; I < int(660 * F.weather.rain); ++I)
     {
         float Speed = .95f + .09f * (I % 7);
@@ -569,6 +659,8 @@ void AStormHUD::DrawHUD()
         const float X = 48 * S;
         const float Y = H - 218 * S;
         DrawRect({.004f, .007f, .009f, .75f}, 0, Y - 18 * S, 553 * S, 236 * S);
+        if (Mode->bReadyScreen)
+            TextAt(TEXT("C    Inspect models"), X + 254 * S, Y + 103 * S, .77f, White);
         DrawRect(Amber, X, Y + 8 * S, 31 * S, 4 * S);
         TextAt(TEXT("06    /    TURBINE YARD"), X + 45 * S, Y, .72f, Amber);
         TextAt(Mode->bReadyScreen ? TEXT("CARNAGE") : TEXT("PAUSED"), X, Y + 27 * S, 2.38f, White);

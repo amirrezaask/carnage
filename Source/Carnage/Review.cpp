@@ -109,7 +109,14 @@ void AStormMode::Review()
     }
     if (ReviewFrame == 632)
         Snapshot(TEXT("Swarm"));
-    if (ReviewFrame == 770)
+    if (ReviewFrame >= 770 && ReviewFrame < 1170)
+    {
+        bReadyScreen = true;
+        InspectIndex = (ReviewFrame - 770) / 40;
+        if ((ReviewFrame - 770) % 40 == 36)
+            Snapshot(*FString::Printf(TEXT("Inspect%02d"), InspectIndex));
+    }
+    if (ReviewFrame == 1170)
         FPlatformMisc::RequestExit(false);
 #endif
 }

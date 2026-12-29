@@ -28,6 +28,9 @@ class CARNAGE_API AStormMode : public AGameModeBase
     float Zoom = 3150;
     bool MusicOn = true;
     bool bReadyScreen = true;
+    int32 InspectIndex = -1;
+    float InspectYaw = 137;
+    float InspectZoom = 1;
     bool bSuspended = false;
     bool bLightning = true;
     float NoticeTime = 0;
@@ -64,6 +67,8 @@ class CARNAGE_API AStormMode : public AGameModeBase
     void HandleShop(APlayerController *PC);
     void BuildYard();
     void DrawWorld();
+    void Inspect(APlayerController *PC, float Seconds);
+    void UploadPoses();
     void DrawImpacts();
 };
 

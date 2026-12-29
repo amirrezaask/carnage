@@ -18,6 +18,8 @@ From the repository root, use `Tools/test.sh` for the portable C++ simulation ch
 | Key | Action |
 | --- | --- |
 | Enter or click | Start the first wave |
+| C on the title screen | Inspect the cast and weapons or return to the title |
+| Left and right arrows, A and D, wheel | Browse, rotate and zoom in inspection mode |
 | P | Pause or resume |
 | L | Toggle lightning flashes |
 | WASD | Move relative to the screen |
