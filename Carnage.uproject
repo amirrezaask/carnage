@@ -1,0 +1,7 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.9",
+  "Category": "Games",
+  "Description": "Carnage | Night shift",
+  "Modules": [{"Name": "Carnage", "Type": "Runtime", "LoadingPhase": "Default"}]
+}
