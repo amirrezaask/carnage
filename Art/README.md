@@ -5,3 +5,4 @@ Blender 4.5 imports the following [CC0 assets](https://polyhaven.com/license) fr
 - [Flood Lights](https://polyhaven.com/a/flood_lights)
 - [Old Military Crate](https://polyhaven.com/a/old_military_crate)
 - [Modular Industrial Pipes 01](https://polyhaven.com/a/modular_industrial_pipes_01)
+- [Hangar Concrete Floor](https://polyhaven.com/a/hangar_concrete_floor) at 2K with adjusted wet roughness in Tools/model.py

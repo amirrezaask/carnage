@@ -1,0 +1,9 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p Intermediate
+blender="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
+"$blender" -b -t 4 --factory-startup --python-exit-code 1 -P Tools/model.py
+if [[ "${1:-}" = preview ]]; then
+    "$blender" -b -t 4 --factory-startup --python-exit-code 1 -P Tools/lookdev.py
+fi
