@@ -99,6 +99,9 @@ void AStormMode::ResetRun()
 void AStormMode::BeginPlay()
 {
     Super::BeginPlay();
+#if !UE_BUILD_SHIPPING
+    bReview = FParse::Param(FCommandLine::Get(), TEXT("CarnageReview"));
+#endif
     ResetRun();
     Stage(FParse::Param(FCommandLine::Get(), TEXT("CarnageCrowd")) ? 200 : 42);
     auto *World = GetWorld();
@@ -295,6 +298,8 @@ void AStormMode::Tick(float Seconds)
     auto *PC = GetWorld()->GetFirstPlayerController();
     if (!PC || !View)
         return;
+    if (bReview)
+        Review();
     auto Press = [PC](FKey Key) { return PC->WasInputKeyJustPressed(Key); };
     auto Held = [PC](FKey Key) { return PC->IsInputKeyDown(Key); };
     auto &Run = Field.run;
@@ -357,13 +362,15 @@ void AStormMode::Tick(float Seconds)
         const auto Aim = Origin + Ray * ((80 - Origin.Z) / Ray.Z);
         Facing = {float(Aim.X) - Field.player.x, float(Aim.Y) - Field.player.y};
     }
+    if (bReview && !Field.foes.empty())
+        Facing = Field.foes.front().pos - Field.player;
     const int PreviousKills = Run.kills, PreviousHp = Run.hp, PreviousRounds = Run.rounds[Run.selected];
     const auto BeforeMove = Field.player;
     float Left = FMath::Min(Seconds, .15f);
     while (Left > 0)
     {
         const float Dt = FMath::Min(Left, 1.f / 60);
-        Field.advance(Dt, Move.turn(PI * .25f), Facing, Held(EKeys::LeftMouseButton));
+        Field.advance(Dt, Move.turn(PI * .25f), Facing, bReview || Held(EKeys::LeftMouseButton));
         Left -= Dt;
     }
     const float Distance = (Field.player - BeforeMove).length();

@@ -35,3 +35,5 @@ From the repository root, use `Tools/test.sh` for the portable C++ simulation ch
 - Art/Cast contains the attributed original meshes, rigs and clips. Tools/cast.py normalizes scale and samples twelve stride poses from each skeleton. Rebuild exchange files with Tools/model.sh and validate them with python3 Tools/check_art.py.
 - Tools/model.py builds the industrial bays, drainage strips and marked concrete and assembles the licensed props.
 - Art/Audio holds the original audio generated for Carnage with Sound.
+
+Run `Tools/mac.sh review` for an unattended 1080p windowed check of the deployment screen, combat, armory, defeat and 200-creature scene. It writes frames to Saved/Screenshots and records throughput in the project log. This is an editor development run with an animated crowd. Profile a packaged combat wave separately.

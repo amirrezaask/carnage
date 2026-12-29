@@ -54,6 +54,10 @@ class CARNAGE_API AStormMode : public AGameModeBase
 
     bool bWalking = false;
     float FootCycle = 0;
+    bool bReview = false;
+    int32 ReviewFrame = 0;
+    double ReviewStart = 0;
+    void Review();
     void ResetRun();
     void Stage(int Count);
     void HandleShop(APlayerController *PC);
