@@ -4,11 +4,20 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#if WITH_EDITOR
+#include "ShaderCompiler.h"
+#endif
 
 // Opt-in standalone rendering check. Never entered in normal play.
 void AStormMode::Review()
 {
 #if !UE_BUILD_SHIPPING
+#if WITH_EDITOR
+    // First-run material compilation can otherwise leave gray placeholders
+    // in the captures and contaminate the timing window.
+    if (ReviewFrame == 8 && GShaderCompilingManager)
+        GShaderCompilingManager->FinishAllCompilation();
+#endif
     ++ReviewFrame;
     auto Snapshot = [](const TCHAR *Name) {
         const auto Path =

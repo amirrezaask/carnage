@@ -7,7 +7,8 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/Canvas.h"
 #include "CanvasItem.h"
-#include "Styling/CoreStyle.h"
+#include "Engine/Font.h"
+#include "Fonts/SlateFontInfo.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWave.h"
@@ -199,6 +200,9 @@ void AStormMode::BuildYard()
             M->SetStaticMesh(I == Brass ? Box : Ball);
         M->SetCastShadow(I != Blood && I != Brass && I != Zone && I != Drain);
         M->RegisterComponent();
+        // Distance-based streaming underestimates detail in our ortho view.
+        if (I < Muscle || I >= StrideStart)
+            M->SetTextureForceResidentFlag(true);
         if (I >= Muscle && I < StrideStart)
         {
             auto *Mat = M->CreateDynamicMaterialInstance(0);
@@ -634,8 +638,8 @@ void AStormHUD::DrawHUD()
     const FLinearColor White(.92f, .94f, .95f), Amber(1, .53f, .12f), Red(.9f, .06f, .04f);
     const FLinearColor Ink(.003f, .006f, .009f, .88f);
     auto TextAt = [&](FString Label, float X, float Y, float Scale, FLinearColor Color) {
-        const auto Font = FCoreStyle::GetDefaultFontStyle(Scale > .8f ? TEXT("Bold") : TEXT("Regular"),
-                                                         FMath::Max(8.f, 15.f * Scale * S));
+        const FSlateFontInfo Font(GEngine->GetLargeFont(), FMath::Max(8.f, 15.f * Scale * S),
+                                  Scale > .8f ? TEXT("Bold") : TEXT("Regular"));
         FCanvasTextItem Item(FVector2D(FMath::RoundToFloat(X), FMath::RoundToFloat(Y)),
                              FText::FromString(Label), Font, Color);
         Item.EnableShadow(FLinearColor(0, 0, 0, .56f), FVector2D(1, 1));

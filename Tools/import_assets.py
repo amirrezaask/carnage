@@ -59,6 +59,11 @@ for asset in library.list_assets("/Game/Carnage/Models", recursive=True, include
     mat = library.load_asset(asset)
     if not isinstance(mat, ue.MaterialInstanceConstant):
         continue
+    if mat.get_name() == "eyes":
+        # The imported visor uses a scene-depth transmission shader, which
+        # cannot run on an opaque Nanite surface. Preserve its base texture.
+        parent = library.load_asset("/InterchangeAssets/gltf/MaterialInstances/MI_Default_Opaque")
+        edit.set_material_instance_parent(mat, parent)
     if mat.get_name() in ("Small_Parts", "Slide_Magazine", "eyes", "flood_lights_glass"):
         settings = mat.get_editor_property("base_property_overrides")
         settings.set_editor_property("override_blend_mode", True)
