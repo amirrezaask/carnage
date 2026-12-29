@@ -1,6 +1,7 @@
 """Run from Unreal Editor's Python commandlet after building CarnageEditor."""
 from pathlib import Path
 import unreal as ue
+import sys
 
 project = Path(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()))
 tools = ue.AssetToolsHelpers.get_asset_tools()
@@ -69,6 +70,12 @@ for asset in library.list_assets("/Game/Carnage/Models", recursive=True, include
         settings.set_editor_property("override_blend_mode", True)
         settings.set_editor_property("blend_mode", ue.BlendMode.BLEND_OPAQUE)
         mat.set_editor_property("base_property_overrides", settings)
+    if "/Brute" in asset and mat.get_name() == "material":
+        edit.set_material_instance_vector_parameter_value(mat, "BaseColorFactor",
+                                                          ue.LinearColor(.53, .135, .12, 1))
+        edit.set_material_instance_scalar_parameter_value(mat, "RoughnessFactor", .62)
+    if "/Spitter" in asset:
+        edit.set_material_instance_scalar_parameter_value(mat, "MetallicFactor", .14)
     for flag in usage:
         edit.set_material_usage_override(mat, flag, True, True)
     edit.update_material_instance(mat)
@@ -79,6 +86,10 @@ for asset in library.list_assets("/Game/Carnage/Models", recursive=True, include
 if surfaces < 30:
     raise RuntimeError(f"Expected at least 30 different surfaces, got {surfaces}")
 ue.log(f"Carnage configured {surfaces} instanced material interfaces")
+
+sys.path.insert(0,str(project / "Tools"))
+import surfaces
+surfaces.generate()
 
 for name in required:
     if not library.does_asset_exist(name):
