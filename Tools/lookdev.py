@@ -151,4 +151,8 @@ scene.render.resolution_y=1080
 scene.render.resolution_percentage=100
 scene.render.filepath=str(root/'Intermediate'/'Study.png')
 scene.view_settings.look='AgX - Medium High Contrast'
+bpy.ops.file.pack_all()
+bpy.context.preferences.filepaths.save_version=0
+bpy.ops.wm.save_as_mainfile(filepath=str(root/"Intermediate"/"StormYard.blend"),compress=True)
+if "--save-only" in sys.argv: sys.exit(0)
 bpy.ops.render.render(write_still=True)
