@@ -1,0 +1,37 @@
+import {build} from 'esbuild'
+import {execFileSync} from 'node:child_process'
+import {mkdir,readFile,copyFile,writeFile,access} from 'node:fs/promises'
+import {constants} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {CAST,SPECIES} from '../web/runtime.js'
+
+process.chdir(fileURLToPath(new URL('../',import.meta.url)))
+const review=process.argv.includes('--review')
+const destination=review?'dist/review':'dist/site'
+const run=(exe,...args)=>execFileSync(exe,args,{stdio:'inherit'})
+const copy=(from,to)=>copyFile(from,destination+'/'+to,constants.COPYFILE_FICLONE)
+const read=p=>readFile(p,'utf8')
+await mkdir(destination+'/art',{recursive:true})
+await mkdir(destination+'/audio',{recursive:true})
+const glbs=[...CAST,...['Operator',...SPECIES].map(n=>n+'Motion'),
+  'Deck','Turbine','Pipe','WorkLight','DepotCrate','Zone','Drain','Pool','Ichor','Muzzle','Case','Jaw','Foreleg','Spark']
+const files=glbs.map(n=>'Intermediate/Exchange/'+n+'.glb')
+try{await Promise.all(files.map(p=>access(p)))}catch{
+  run('python3','Tools/guard.py','bash','Tools/model.sh')
+}
+run('python3','Tools/check_art.py')
+run('cargo','build','--release','--locked','--target','wasm32-unknown-unknown',...(review?['--features','review']:[]))
+await copy('target/wasm32-unknown-unknown/release/carnage.wasm','carnage.wasm')
+await Promise.all(files.map((file,i)=>copy(file,'art/'+glbs[i]+'.glb')))
+for(const name of ['pulse','storm','shot','pump','thump','snarl','hit']) await copy('Art/Audio/'+name+'.wav','audio/'+name+'.wav')
+await writeFile(destination+'/CREDITS.md',[
+  await read('Art/Cast/CREDITS.md'),await read('Art/README.md'),
+  '# Audio\n\nOriginal music, weather and effects generated for Carnage with Sound.\n',
+  '# Three.js\n',await read('node_modules/three/LICENSE')
+].join('\n'))
+await build({entryPoints:['web/main.js'],bundle:true,format:'iife',target:'safari17',
+  define:{__REVIEW__:JSON.stringify(review)},outfile:destination+'/game.js',minify:!review,legalComments:'inline'})
+await copy('web/theme.css','theme.css')
+await copy('web/index.html','index.html')
+await copy('mac/Carnage.iconset/icon_128x128.png','icon.png')
+console.log('Built '+destination)

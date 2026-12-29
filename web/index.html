@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Carnage · Turbine Yard</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body data-screen="loading">
+<canvas id="world" aria-label="Isometric view of Turbine Yard"></canvas>
+<div id="glass"></div>
+<div id="damage"></div>
+<section id="loading" class="screen">
+  <div class="overline"><i></i>SECTOR 06</div>
+  <div class="wordmark">CARNAGE</div>
+  <div class="load-track"><div id="progress"></div></div>
+  <div id="load-text" role="status">Preparing the yard</div>
+</section>
+<section id="title" class="screen" hidden>
+  <div class="brand">
+    <div class="overline"><i></i>SECTOR 06 <span>/</span> TURBINE YARD</div>
+    <h1 class="wordmark">CARNAGE</h1>
+    <div class="title-buttons">
+      <button class="primary" data-do="start"><b class="chev">»</b> Deploy <kbd>Enter</kbd></button>
+      <button class="sub" data-do="cast">Field guide <kbd>C</kbd></button>
+    </div>
+    <p id="personal"></p>
+  </div>
+  <div class="hints"><span><kbd>WASD</kbd> Move</span><span><b class="mouse"></b> Aim &amp; fire</span><span><kbd>R</kbd> Reload</span><span><kbd>P</kbd> Pause</span></div>
+</section>
+<section id="combat" class="screen" hidden>
+  <div id="wave"><strong id="wave-num"></strong><small id="targets"></small></div>
+  <div class="vital"><div class="health-icon">+</div><div class="track"><div id="bar"></div></div><b id="hp"></b></div>
+  <div id="weapon"><div class="ammo"><span id="gun-label"></span><b id="rounds"></b><span id="reserve"></span></div><div class="track"><div id="ammo-fill"></div></div></div>
+  <div id="reticle"><i></i></div>
+  <div id="touch">
+    <div id="stick" class="pad"><b></b></div>
+    <div id="trigger" class="pad"><b></b></div>
+    <button data-do="pause" aria-label="Pause">Ⅱ</button>
+    <button data-do="reload">Reload</button><button data-do="change">Switch</button>
+  </div>
+</section>
+<section id="shop" class="screen" hidden>
+  <div class="shop-head"><div class="overline"><i></i><span id="cleared"></span></div><h2>Armory</h2><strong id="cash"></strong></div>
+  <div id="rack"></div>
+  <div id="details"><div class="overline" id="level"></div><h3 id="focusgun"></h3><div id="stats"></div><div id="receipt" role="status"></div>
+    <button class="primary" id="buy" data-do="buy"></button>
+  </div>
+  <button class="sub" id="next" data-do="next">Next wave <kbd>Space</kbd></button>
+</section>
+<section id="guide" class="screen" hidden>
+  <button class="sub back" data-do="back">‹ Return <kbd>C</kbd></button>
+  <div class="profile"><div class="overline"><i></i><span id="serial"></span></div>
+    <h2 id="subject"></h2><p id="desc"></p><p id="credit"></p></div>
+  <div class="model-controls"><span>Drag to rotate</span><span>Scroll to zoom</span></div>
+  <div id="browse"><button data-do="prev" aria-label="Previous model">←</button><div id="pips"></div><button data-do="forward" aria-label="Next model">→</button></div>
+</section>
+<section id="pause" class="screen intermission" hidden>
+  <div class="overline"><i></i>SECTOR 06</div><h2>Paused</h2>
+  <button class="primary" data-do="resume">Resume <kbd>P</kbd></button>
+  <button class="sub" data-do="home">Return to title</button>
+</section>
+<section id="dead" class="screen intermission" hidden>
+  <div class="overline"><i></i>TRANSMISSION LOST</div><h2>Overrun</h2>
+  <p id="score"></p>
+  <button class="primary" data-do="start">Try again <kbd>Enter</kbd></button>
+  <button class="sub" data-do="home">Return to title</button>
+</section>
+<div id="sound" hidden>
+  <button data-do="music" aria-pressed="true">Music <kbd>M</kbd></button>
+  <button data-do="effects" aria-pressed="true">Sound <kbd>F</kbd></button>
+  <button data-do="light" aria-pressed="true">Lightning <kbd>L</kbd></button>
+</div>
+<script src="game.js"></script>
+</body></html>

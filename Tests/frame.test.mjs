@@ -1,3 +1,4 @@
+import {clearWave} from '../web/review.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
@@ -39,4 +40,30 @@ test('repeatable 240-actor stress frame in review builds',async t=>{
   t.diagnostic('Simulation only, 180 frames in '+(performance.now()-start).toFixed(1)+' ms')
   assert.ok(s.raw.every(Number.isFinite))
   assert.ok(s.kills>0)
+})
+test('full first wave, paid shotgun, upgrade, and next deployment',async()=>{
+  const sim=await createSimulation(wasm)
+  const {state:s,action,tick}=sim
+  assert.ok(action(DEPLOY,1803))
+  tick()
+  const clear=()=>{
+    clearWave(sim)
+    assert.equal(s.phase,2)
+  }
+  clear()
+  assert.equal(s.kills,14)
+  assert.equal(s.cash,210)
+  assert.equal(action(BUY,1),true)
+  assert.equal(action(5),true)
+  tick()
+  assert.equal(s.wave,2)
+  assert.equal(s.slot,1)
+  assert.equal(s.cash,30)
+  clear()
+  assert.equal(action(BUY,1),true)
+  tick()
+  assert.equal(s.cash,265)
+  assert.equal(s.guns[1].level,2)
+  assert.equal(action(5),true)
+  assert.equal(tick().wave,3)
 })
