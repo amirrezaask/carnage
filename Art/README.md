@@ -1,0 +1,7 @@
+# Environment sources
+
+Blender 4.5 imports the following [CC0 assets](https://polyhaven.com/license) from Poly Haven at 1K and packs meshes, textures and tangents into GLB files. Run Blender in background with --factory-startup -P Tools/props.py to refresh them. Source checksums are verified on import.
+
+- [Flood Lights](https://polyhaven.com/a/flood_lights)
+- [Old Military Crate](https://polyhaven.com/a/old_military_crate)
+- [Modular Industrial Pipes 01](https://polyhaven.com/a/modular_industrial_pipes_01)
