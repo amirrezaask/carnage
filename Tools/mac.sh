@@ -15,11 +15,12 @@ fi
 xcrun metal --version
 mkdir -p Content
 case "${1:-play}" in
-    build|play|editor) ;;
-    *) echo "Use build, play or editor" >&2; exit 2 ;;
+    build|play|editor|import) ;;
+    *) echo "Use build, import, play or editor" >&2; exit 2 ;;
 esac
 bash "$build" CarnageEditor Mac Development -Project="$project" -MaxParallelActions=4 -WaitMutex
 case "${1:-play}" in
+    import) exec "$editor" "$project" -run=pythonscript -script="$PWD/Tools/import_assets.py" -unattended -nullrhi -nosound -stdout ;;
     play) exec "$editor" "$project" -game -windowed -ResX=1600 -ResY=900 ;;
     editor) exec "$editor" "$project" ;;
 esac

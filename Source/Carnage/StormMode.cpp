@@ -6,6 +6,9 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/Canvas.h"
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundWave.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -79,6 +82,14 @@ void AStormMode::BeginPlay()
         PC->DefaultMouseCursor = EMouseCursor::Crosshairs;
         PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
     }
+    auto Sound = [](const TCHAR* Name) {
+        const FString Path = FString::Printf(TEXT("/Game/Carnage/Audio/%s.%s"),Name,Name);
+        return LoadObject<USoundWave>(nullptr,*Path,nullptr,LOAD_NoWarn);
+    };
+    for(const TCHAR* Name : {TEXT("shot"),TEXT("pump"),TEXT("thump"),TEXT("hit"),TEXT("snarl")})
+        Effects.Add(Sound(Name));
+    if(auto* Rain=Sound(TEXT("storm"))) RainLoop=UGameplayStatics::SpawnSound2D(this,Rain,.38f);
+    if(auto* Track=Sound(TEXT("pulse"))) Music=UGameplayStatics::SpawnSound2D(this,Track,.32f);
     BuildYard();
     DrawWorld();
 }
@@ -192,6 +203,11 @@ void AStormMode::Tick(float Seconds)
         const auto Aim = Origin + Ray * ((80 - Origin.Z) / Ray.Z);
         Facing = {float(Aim.X) - Field.player.x, float(Aim.Y) - Field.player.y};
     }
+    if(Press(EKeys::M)) {
+        MusicOn=!MusicOn;
+        if(Music) Music->SetPaused(!MusicOn);
+    }
+    const int PreviousKills=Run.kills, PreviousHp=Run.hp, PreviousRounds=Run.rounds[Run.selected];
     float Left = FMath::Min(Seconds, .15f);
     while (Left > 0)
     {
@@ -199,6 +215,18 @@ void AStormMode::Tick(float Seconds)
         Field.advance(Dt, Move.turn(PI * .25f), Facing, Held(EKeys::LeftMouseButton));
         Left -= Dt;
     }
+    auto Play=[this](int Index, float Gain, float Pitch) {
+        if(Effects[Index]) UGameplayStatics::PlaySound2D(this,Effects[Index],Gain,Pitch*FMath::FRandRange(.94f,1.06f));
+    };
+    if(Run.rounds[Run.selected]<PreviousRounds) {
+        const int Shots[]={0,1,0,0,2};
+        const float Gains[]={.55f,.65f,.38f,.25f,.76f};
+        const float Pitch[]={1,1,.84f,.67f,1};
+        Play(Shots[Run.selected],Gains[Run.selected],Pitch[Run.selected]);
+    }
+    if(Run.kills>PreviousKills) Play(3,.45f,1);
+    if(Run.hp<PreviousHp) Play(4,.59f,1);
+    if(RainLoop) RainLoop->SetVolumeMultiplier(.025f+.55f*Field.weather.rain);
     View->SetActorLocation(At(Field.player, 80) - Angle.Vector() * 4600);
     Moon->GetLightComponent()->SetIntensity(2.6f - Field.weather.rain + Field.weather.flash * 18);
     Mist->GetComponent()->SetFogDensity(Field.weather.fog);

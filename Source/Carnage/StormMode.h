@@ -6,6 +6,8 @@
 #include "Arena.h"
 #include "StormMode.generated.h"
 
+class UAudioComponent;
+class USoundWave;
 class ACameraActor;
 class ADirectionalLight;
 class AExponentialHeightFog;
@@ -37,6 +39,13 @@ class CARNAGE_API AStormMode : public AGameModeBase
     UPROPERTY()
     TArray<TObjectPtr<UInstancedStaticMeshComponent>> Meshes;
     TArray<TArray<FTransform>> Poses;
+    UPROPERTY()
+    TObjectPtr<UAudioComponent> RainLoop;
+    UPROPERTY()
+    TObjectPtr<UAudioComponent> Music;
+    UPROPERTY()
+    TArray<TObjectPtr<USoundWave>> Effects;
+    bool MusicOn = true;
     void BuildYard();
     void DrawWorld();
 };
