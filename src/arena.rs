@@ -1,0 +1,478 @@
+use crate::math::{Dice, V, v};
+use crate::run::{GUNS, Phase, RIFLE, ROCKET, Run, SHOTGUN};
+use crate::weather::Weather;
+use std::f32::consts::FRAC_1_SQRT_2;
+
+pub const EDGE: f32 = 30.;
+pub const LIMIT: usize = 320;
+pub const DT: f32 = 1. / 120.;
+const HOME: V = v(18.25, 18.25);
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum Kind {
+    Runner,
+    Brute,
+    Spitter,
+    Leaper,
+}
+
+pub struct Enemy {
+    pub pos: V,
+    pub kind: Kind,
+    pub hp: f32,
+    pub attack: f32,
+    pub leap: f32,
+    pub facing: V,
+    pub stride: f32,
+    pub hurt: f32,
+    pub id: u32,
+}
+
+impl Enemy {
+    pub fn new(pos: V, kind: Kind, wave: u32, id: u32) -> Self {
+        Self {
+            pos,
+            kind,
+            hp: if kind == Kind::Brute { 245. } else { 56. } + 3. * wave as f32,
+            attack: 0.,
+            leap: 0.,
+            facing: V::X,
+            stride: 0.,
+            hurt: 0.,
+            id,
+        }
+    }
+    fn radius(&self) -> f32 {
+        if self.kind == Kind::Brute { 0.76 } else { 0.43 }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Projectile {
+    pub pos: V,
+    pub dir: V,
+    pub life: f32,
+    pub damage: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Effect {
+    Shot(V, V, usize),
+    Death(V, V, usize, Kind),
+    Wound(V, V, Kind),
+    Blast(V),
+    Acid(V),
+    Hit(V),
+}
+
+#[derive(Default, Clone, Copy)]
+pub struct Controls {
+    pub movement: V,
+    pub aim: V,
+    pub firing: bool,
+}
+
+pub struct Arena {
+    pub run: Run,
+    pub weather: Weather,
+    pub player: V,
+    pub aim: V,
+    pub gait: f32,
+    pub moving: bool,
+    pub time: f32,
+    pub foes: Vec<Enemy>,
+    pub bolts: Vec<Projectile>,
+    pub events: Vec<Effect>,
+    dice: Dice,
+    spawn_timer: f32,
+    next_id: u32,
+    accumulator: f32,
+    trigger: bool,
+}
+
+fn screen_space(right: f32, up: f32) -> V {
+    v(up + right, up - right) * FRAC_1_SQRT_2
+}
+
+impl Arena {
+    pub fn new(seed: u32) -> Self {
+        Self {
+            run: Run::default(),
+            weather: Weather::new(seed),
+            player: HOME,
+            aim: v(0.94, -0.34).unit(),
+            gait: 0.,
+            moving: false,
+            time: 0.,
+            foes: Vec::with_capacity(LIMIT),
+            bolts: Vec::with_capacity(80),
+            events: Vec::with_capacity(80),
+            dice: Dice::new(seed),
+            spawn_timer: 0.,
+            next_id: 1,
+            accumulator: 0.,
+            trigger: false,
+        }
+    }
+
+    pub fn title() -> Self {
+        use Kind::*;
+        let mut a = Self::new(819);
+        a.run.phase = Phase::Title;
+        a.run.selected = RIFLE;
+        a.aim = screen_space(0.83, -0.54);
+        // Keep the center and the lower left of the yard clear for deployment.
+        for (x, y, k) in [
+            (-13., 0.3, Brute),
+            (-10.8, 1.1, Spitter),
+            (-9.1, 2.4, Runner),
+            (-11., 3.8, Runner),
+            (-8.4, 5.6, Brute),
+            (-6.3, 4.7, Runner),
+            (-5.3, 6.6, Runner),
+            (-4.3, 8.2, Leaper),
+            (-3.1, 6.0, Spitter),
+            (-2.2, 8.9, Spitter),
+            (-0.2, 8.6, Runner),
+            (1.6, 7.4, Runner),
+            (3.4, 7.7, Brute),
+            (5.5, 6.4, Runner),
+            (7.7, 6.3, Runner),
+            (9., 4.7, Spitter),
+            (11.4, 3.8, Leaper),
+            (13.7, 1.6, Brute),
+            (12., 0.4, Runner),
+            (14.6, -1.7, Runner),
+            (11., -2.2, Spitter),
+            (9.9, -4.2, Runner),
+            (12.3, -4.5, Runner),
+            (13.7, -6.8, Runner),
+            (8.5, -7.2, Brute),
+            (6.1, -7.8, Runner),
+            (4.1, -6.6, Leaper),
+            (2.4, -8.6, Runner),
+            (-14.4, -2., Runner),
+            (-13.5, 2.5, Runner),
+            (-7., 7.3, Runner),
+            (10.1, -8.9, Runner),
+        ] {
+            a.add(HOME + screen_space(x, y), k);
+        }
+        a
+    }
+
+    fn add(&mut self, pos: V, kind: Kind) {
+        let mut e = Enemy::new(pos, kind, self.run.wave, self.next_id);
+        e.facing = (self.player - pos).unit();
+        e.stride = self.dice.range(0., 1.);
+        e.attack = self.dice.range(0., 0.28);
+        self.next_id += 1;
+        self.foes.push(e);
+    }
+
+    fn spawn(&mut self) {
+        let t = self.dice.range(-EDGE, EDGE);
+        let mut p = match self.dice.roll(4) {
+            0 => v(t, EDGE),
+            1 => v(-EDGE, t),
+            2 => v(t, -EDGE),
+            _ => v(EDGE, t),
+        };
+        // The first contacts arrive in sight. Later attackers stream from the
+        // four edges and never materialize on top of a retreating player.
+        if self.run.wave == 1 && self.run.remaining >= 12 {
+            let up = match self.run.remaining {
+                14 => 6.7,
+                13 => 3.1,
+                _ => 4.8,
+            };
+            let x = match self.run.remaining {
+                14 => 2.7,
+                13 => -8.5,
+                _ => 9.,
+            };
+            p = HOME + screen_space(x, up);
+        } else if (p - self.player).sq() < 14. * 14. {
+            p = p * -1.;
+        }
+        let roll = self.dice.roll(100);
+        let kind = match roll {
+            0..=13 if self.run.wave >= 2 => Kind::Brute,
+            14..=27 if self.run.wave >= 3 => Kind::Spitter,
+            28..=42 if self.run.wave >= 4 => Kind::Leaper,
+            _ => Kind::Runner,
+        };
+        self.add(p, kind);
+        self.run.remaining -= 1;
+    }
+
+    pub fn depart(&mut self) -> bool {
+        if !self.run.depart() {
+            return false;
+        }
+        self.spawn_timer = 0.;
+        self.trigger = false;
+        true
+    }
+
+    fn resolve_kills(&mut self, weapon: usize, direction: V, epicenter: Option<V>) {
+        self.foes.retain(|e| {
+            if e.hp > 0. {
+                return true;
+            }
+            let axis = epicenter.map_or(direction, |p| (e.pos - p).unit());
+            self.events.push(Effect::Death(e.pos, axis, weapon, e.kind));
+            self.run.reward();
+            false
+        });
+        if self.run.remaining == 0 && self.foes.is_empty() && self.run.phase == Phase::Combat {
+            self.run.phase = Phase::Shop;
+            self.run.reload = 0.;
+            self.bolts.clear();
+            self.moving = false;
+        }
+    }
+
+    fn fire(&mut self) {
+        let Some(damage) = self.run.shoot() else {
+            return;
+        };
+        let slot = self.run.selected;
+        let gun = GUNS[slot];
+        let start = self.player + self.aim * gun.muzzle + self.aim.perp() * 0.06;
+        if slot == ROCKET {
+            self.bolts.push(Projectile {
+                pos: self.player,
+                dir: self.aim,
+                life: 1.75,
+                damage,
+            });
+            self.events
+                .push(Effect::Shot(start, start + self.aim, slot));
+            return;
+        }
+        for i in 0..gun.pellets {
+            let offset = if gun.pellets == 1 {
+                self.dice.range(-gun.spread, gun.spread)
+            } else {
+                gun.spread * (2. * f32::from(i) / f32::from(gun.pellets - 1) - 1.)
+            };
+            let ray = self.aim.turn(offset);
+            let mut distance = if slot == SHOTGUN { 14.5 } else { 85. };
+            let mut target = None;
+            for (j, e) in self.foes.iter().enumerate() {
+                if e.hp <= 0. {
+                    continue;
+                }
+                let gap = e.pos - self.player;
+                let along = gap.dot(ray);
+                if along >= 0. && along < distance && gap.dot(ray.perp()).abs() <= e.radius() {
+                    target = Some(j);
+                    distance = along;
+                }
+            }
+            self.events.push(Effect::Shot(
+                start,
+                self.player + ray * distance.min(26.5),
+                slot,
+            ));
+            if let Some(index) = target {
+                let e = &mut self.foes[index];
+                e.hp -= damage;
+                if e.hurt <= 0. && e.hp > 0. {
+                    self.events.push(Effect::Wound(e.pos, ray, e.kind));
+                }
+                e.hurt = 0.11;
+            }
+        }
+        self.resolve_kills(slot, self.aim, None);
+    }
+
+    fn advance_enemies(&mut self) {
+        for e in &mut self.foes {
+            let before = e.pos;
+            let gap = self.player - e.pos;
+            let distance = gap.len();
+            e.attack -= DT;
+            e.hurt = (e.hurt - DT).max(0.);
+            let ranged = e.kind == Kind::Spitter;
+            if e.leap <= 0. {
+                e.facing = gap.unit();
+            }
+            if ranged && distance < 11.5 && e.attack <= 0. {
+                self.bolts.push(Projectile {
+                    pos: e.pos + e.facing * 0.9,
+                    dir: e.facing,
+                    life: 2.6,
+                    damage: 0.,
+                });
+                e.attack = 2.;
+            }
+            if e.kind == Kind::Leaper && distance < 7. && e.attack <= 0. {
+                e.attack = 2.6;
+                e.leap = 0.86;
+            }
+            if e.leap > 0. {
+                e.leap = (e.leap - DT).max(0.);
+                if e.leap < 0.46 {
+                    e.pos = (e.pos + e.facing * (14. * DT)).limit(EDGE);
+                }
+            } else if distance > if ranged { 8.5 } else { e.radius() } {
+                e.pos += e.facing * (DT * if e.kind == Kind::Brute { 1.65 } else { 3.05 });
+            }
+            let step = match e.kind {
+                Kind::Brute => 2.15,
+                Kind::Spitter => 2.45,
+                _ => 1.75,
+            };
+            e.stride = (e.stride + (e.pos - before).len() / step).fract();
+            let damage = if e.kind == Kind::Brute { 28 } else { 11 };
+            if distance < e.radius() + 0.36 && self.run.hit(damage) {
+                self.events.push(Effect::Hit(e.pos));
+            }
+        }
+        for i in 1..self.foes.len() {
+            let (left, right) = self.foes.split_at_mut(i);
+            let a = &mut right[0];
+            for b in left {
+                let gap = a.pos - b.pos;
+                let d = gap.sq();
+                let space = a.radius() + b.radius();
+                if d >= space * space {
+                    continue;
+                }
+                let push = if d < 1e-8 {
+                    v(space * 0.5, 0.)
+                } else {
+                    gap * (0.5 * (space / d.sqrt() - 1.))
+                };
+                a.pos = (a.pos + push).limit(EDGE);
+                b.pos = (b.pos - push).limit(EDGE);
+            }
+        }
+    }
+
+    fn advance_projectiles(&mut self) {
+        let mut i = 0;
+        while i < self.bolts.len() {
+            let b = &mut self.bolts[i];
+            let rocket = b.damage > 0.;
+            b.pos += b.dir * (DT * if rocket { 48. } else { 6.2 });
+            b.life -= DT;
+            let gone = b.life <= 0. || b.pos.x.abs() >= EDGE || b.pos.y.abs() >= EDGE;
+            if rocket
+                && (gone
+                    || self
+                        .foes
+                        .iter()
+                        .any(|e| (e.pos - b.pos).sq() < (e.radius() + 0.12).powi(2)))
+            {
+                let hit = self.bolts.swap_remove(i);
+                self.events.push(Effect::Blast(hit.pos));
+                for e in &mut self.foes {
+                    if (e.pos - hit.pos).sq() < 3.7 * 3.7 {
+                        e.hp -= hit.damage;
+                        e.hurt = 0.16;
+                    }
+                }
+                self.resolve_kills(ROCKET, hit.dir, Some(hit.pos));
+            } else if !rocket && (gone || (self.player - b.pos).sq() < 0.55 * 0.55) {
+                let hit = self.bolts.swap_remove(i);
+                self.events.push(Effect::Acid(hit.pos));
+                if !gone && self.run.hit(15) {
+                    self.events.push(Effect::Hit(hit.pos));
+                }
+            } else {
+                i += 1;
+            }
+        }
+    }
+
+    fn step(&mut self, c: Controls) {
+        self.time += DT;
+        self.weather.advance(DT);
+        if self.run.phase != Phase::Combat {
+            return;
+        }
+        self.run.advance(DT);
+        let before = self.player;
+        self.player = (self.player + c.movement.unit() * (5.6 * DT)).limit(EDGE - 0.8);
+        let delta = self.player - before;
+        if c.aim.sq() > 1e-5 {
+            self.aim = c.aim.unit();
+        }
+        self.moving = delta.sq() > 1e-6;
+        if self.moving {
+            self.gait =
+                (self.gait + delta.len().copysign(delta.dot(self.aim)) / 2.53).rem_euclid(1.);
+        }
+        if self.run.remaining > 0 && self.foes.len() < LIMIT {
+            self.spawn_timer -= DT;
+            if self.spawn_timer <= 0. {
+                self.spawn();
+                self.spawn_timer = (0.38 / self.run.wave as f32).max(0.019);
+            }
+        }
+        if self.trigger || c.firing {
+            self.fire();
+            self.trigger = false;
+        }
+        if self.run.phase != Phase::Combat {
+            return;
+        }
+        self.advance_enemies();
+        if self.run.phase == Phase::Combat {
+            self.advance_projectiles();
+        }
+    }
+
+    /// Keep a click received between simulation ticks. Discard excess time on
+    /// return from a suspended tab, so a hidden game cannot fast-forward.
+    pub fn frame(&mut self, seconds: f32, c: Controls) {
+        self.events.clear();
+        self.trigger |= c.firing && self.run.phase == Phase::Combat;
+        self.accumulator += seconds.clamp(0., 0.12);
+        while self.accumulator >= DT {
+            self.accumulator -= DT;
+            self.step(c);
+        }
+    }
+
+    #[cfg(any(test, feature = "review"))]
+    pub fn stage(wave: u32, count: usize, slot: usize) -> Self {
+        let mut a = Self::new(819);
+        a.run.wave = wave;
+        a.run.level = [3; 5];
+        a.run.rounds = GUNS.map(|g| g.capacity);
+        a.run.selected = slot;
+        a.run.cash = 1280;
+        for _ in 0..count * 60 {
+            if a.foes.len() == count.min(LIMIT) {
+                break;
+            }
+            let theta = a.dice.range(0., std::f32::consts::TAU);
+            let r = a.dice.range(if count > 100 { 3.65 } else { 6.3 }, 15.1);
+            let gap = v(r, 0.).turn(theta);
+            if gap.x.max(gap.y) > 10.25 || (gap.x + gap.y).abs() > 14.5 {
+                continue;
+            }
+            let p = HOME + gap;
+            if a.foes
+                .iter()
+                .any(|e| (e.pos - p).sq() < if count > 100 { 0.61 } else { 1.54 })
+            {
+                continue;
+            }
+            let k = match a.dice.roll(100) {
+                0..=13 => Kind::Brute,
+                14..=27 => Kind::Spitter,
+                28..=42 => Kind::Leaper,
+                _ => Kind::Runner,
+            };
+            a.add(p, k);
+        }
+        a.run.remaining = (14 + 10 * (wave as usize - 1)).saturating_sub(a.foes.len());
+        a
+    }
+}

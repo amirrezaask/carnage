@@ -1,4 +1,4 @@
-"""Verify the Blender → Unreal exchange without launching Unreal."""
+"""Verify the Blender → Three.js exchange without launching the game."""
 import json,struct,wave
 from pathlib import Path
 from math import isfinite

@@ -1,0 +1,171 @@
+//! One producer and one synchronous browser consumer. The view of our float
+//! buffer is valid until the next call into the module. JavaScript reacquires
+//! it each frame in case WebAssembly memory has grown.
+use crate::arena::{Arena, Controls, Effect};
+use crate::math::{V, v};
+use crate::run::{GUNS, Phase};
+use std::cell::RefCell;
+
+struct Session {
+    game: Arena,
+    data: Vec<f32>,
+}
+
+thread_local! {
+    static SESSION: RefCell<Session> = RefCell::new(Session{game:Arena::title(),data:Vec::with_capacity(8192)});
+}
+
+impl Session {
+    fn snapshot(&mut self) -> *const f32 {
+        let a = &self.game;
+        let r = &a.run;
+        let w = &a.weather;
+        let f = &mut self.data;
+        f.clear();
+        // Header, weapon rows, actor rows, projectiles, then this frame's effects.
+        f.extend_from_slice(&[
+            0.,
+            r.phase as u8 as f32,
+            a.time,
+            r.wave as f32,
+            (r.remaining + a.foes.len()) as f32,
+            r.hp as f32,
+            r.kills as f32,
+            r.cash as f32,
+            r.selected as f32,
+            r.cooldown,
+            r.reload,
+            r.protection,
+            a.player.x,
+            a.player.y,
+            a.aim.x,
+            a.aim.y,
+            a.gait,
+            u8::from(a.moving) as f32,
+            w.sky as f32,
+            w.rain,
+            w.mist,
+            w.wind,
+            w.flash,
+            a.foes.len() as f32,
+            a.bolts.len() as f32,
+            a.events.len() as f32,
+        ]);
+        for (i, g) in GUNS.iter().enumerate() {
+            let l = r.level[i];
+            f.extend_from_slice(&[
+                l as f32,
+                r.rounds[i] as f32,
+                g.capacity as f32,
+                r.price(i) as f32,
+                g.damage(l),
+                g.damage((l + 1).min(5)),
+                g.pellets as f32,
+                g.reload,
+            ]);
+        }
+        for e in &a.foes {
+            f.extend_from_slice(&[
+                e.pos.x,
+                e.pos.y,
+                e.facing.x,
+                e.facing.y,
+                e.kind as u8 as f32,
+                e.stride,
+                e.leap,
+                e.hurt,
+                e.id as f32,
+                e.attack,
+            ]);
+        }
+        for b in &a.bolts {
+            f.extend_from_slice(&[b.pos.x, b.pos.y, b.dir.x, b.dir.y, b.damage, b.life]);
+        }
+        for event in &a.events {
+            let (id, origin, vector, slot, kind) = match *event {
+                Effect::Shot(p, end, slot) => (0, p, end, slot, 0),
+                Effect::Death(p, d, slot, kind) => (1, p, d, slot, kind as u8),
+                Effect::Wound(p, d, kind) => (2, p, d, 0, kind as u8),
+                Effect::Blast(p) => (3, p, V::ZERO, 0, 0),
+                Effect::Acid(p) => (4, p, V::ZERO, 0, 0),
+                Effect::Hit(p) => (5, p, V::ZERO, 0, 0),
+            };
+            f.extend_from_slice(&[
+                id as f32,
+                origin.x,
+                origin.y,
+                vector.x,
+                vector.y,
+                slot as f32,
+                kind as f32,
+            ]);
+        }
+        f[0] = f.len() as f32;
+        f.as_ptr()
+    }
+}
+
+// SAFETY: Names are unique in this standalone module and its exports use
+// only numeric arguments. The host never supplies an address.
+#[unsafe(no_mangle)]
+pub extern "C" fn carnage_frame(
+    dt: f32,
+    dx: f32,
+    dy: f32,
+    ax: f32,
+    ay: f32,
+    fire: u32,
+) -> *const f32 {
+    SESSION.with_borrow_mut(|s| {
+        s.game.frame(
+            dt,
+            Controls {
+                movement: v(dx, dy),
+                aim: v(ax, ay),
+                firing: fire != 0,
+            },
+        );
+        s.snapshot()
+    })
+}
+
+// SAFETY: Fixed WebAssembly export name and scalar ABI as above.
+#[unsafe(no_mangle)]
+pub extern "C" fn carnage_action(key: u32, arg: u32) -> bool {
+    SESSION.with_borrow_mut(|s| {
+        let a = &mut s.game;
+        match key {
+            0 => {
+                *a = Arena::title();
+                true
+            }
+            1 if matches!(a.run.phase, Phase::Dead | Phase::Title) => {
+                *a = Arena::new(arg);
+                true
+            }
+            2 => a.run.equip(arg as usize),
+            3 => a.run.load(),
+            4 => a.run.purchase(arg as usize),
+            5 => a.depart(),
+            #[cfg(feature = "review")]
+            101 => {
+                *a = Arena::stage(4, 44, 2);
+                true
+            }
+            #[cfg(feature = "review")]
+            102 => {
+                *a = Arena::stage(25, 240, 3);
+                true
+            }
+            #[cfg(feature = "review")]
+            103 => {
+                *a = Arena::stage(4, 0, 2);
+                a.run.phase = Phase::Shop;
+                a.run.level = [1, 0, 3, 0, 0];
+                a.run.remaining = 0;
+                true
+            }
+            _ => false,
+        }
+    })
+}

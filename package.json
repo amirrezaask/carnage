@@ -1,0 +1,16 @@
+{
+  "name": "carnage",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node Tools/build.mjs",
+    "dev": "node Tools/serve.mjs",
+    "test": "node --test Tests/*.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

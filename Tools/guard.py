@@ -1,4 +1,4 @@
-"""Run a local Unreal build or verification inside a resource budget."""
+"""Run a local build or verification inside a resource budget."""
 import os,subprocess,sys,time,signal,shutil
 
 def stop(*args):
