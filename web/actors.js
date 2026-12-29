@@ -15,8 +15,8 @@ const armorHeight=[.76,1.85,.64,.87,1.2,.46,.74,2.1]
 const shadowRadius=[1.45,2.2,1.48,1.56,1.59,1.72,1.95,1.85]
 const solid=(geo,props)=>new T.Mesh(geo,new T.MeshBasicMaterial(props))
 export class Cast {
-  constructor(scene,art,yard,layer){
-    this.scene=scene;this.art=art;this.yard=yard
+  constructor(scene,art,street,layer){
+    this.scene=scene;this.art=art;this.street=street
     this.groups=[]
     const batch=(source,cap,shadow=false,override=null)=>{
       const b=new Batch(scene,source,cap,shadow,override)
@@ -42,16 +42,16 @@ export class Cast {
     })
     this.muzzle=batch(art.Muzzle,2)
     this.shells=batch(art.Case,180)
-    this.gore=new Gore((source,n)=>colored(typeof source==='string'?art[source]:source,n),yard.stains,layer)
-    this.shadow=batch(solid(plane,{map:yard.glow,color:0x030308,transparent:true,opacity:.93,depthWrite:false}),2750)
+    this.gore=new Gore((source,n)=>colored(typeof source==='string'?art[source]:source,n),street.stains,layer)
+    this.shadow=batch(solid(plane,{map:street.glow,color:0x030308,transparent:true,opacity:.93,depthWrite:false}),2750)
     this.ammo=batch(new T.Mesh(ball,new T.MeshStandardMaterial({
       color:0x9aca31,emissive:0x58730c,emissiveIntensity:.75,roughness:.17
     })),1280)
-    this.aura=batch(solid(plane,{map:yard.glow,color:0xb8ea4c,transparent:true,opacity:.39,
+    this.aura=batch(solid(plane,{map:street.glow,color:0xb8ea4c,transparent:true,opacity:.39,
       blending:T.AdditiveBlending,depthWrite:false}),320)
     this.fire=batch(solid(ball,{color:0xff9f38}),200)
     this.spark=batch(streak(),128)
-    this.flare=batch(solid(plane,{map:yard.glow,color:0xff9a32,transparent:true,opacity:.91,
+    this.flare=batch(solid(plane,{map:street.glow,color:0xff9a32,transparent:true,opacity:.91,
       blending:T.AdditiveBlending,depthWrite:false}),12)
     const dash=new T.BoxGeometry(1,1,1)
     this.warning=batch(solid(dash,{color:0xff9d47}),1280)
@@ -60,11 +60,19 @@ export class Cast {
     this.ripple=batch(solid(new T.RingGeometry(.976,1,72),{
       color:0xff4423,transparent:true,opacity:.73,depthWrite:false,blending:T.AdditiveBlending
     }),160)
+    // The smoke hides bodies. Keep the attack tells just bright enough to dodge.
+    for(const batch of [this.warning,this.barbs,this.ripple,this.ammo,this.aura]){
+      for(const m of batch.parts){
+        m.material.transparent=true
+        m.material.depthWrite=false
+        m.renderOrder=10
+      }
+    }
     this.reset()
   }
   reset(){
     this.gore.reset();this.traces=[];this.hot=[];this.cases=[];this.chips=[];this.howls=[]
-    this.burst=null;this.yard.flash.intensity=0;this.kick=0
+    this.burst=null;this.street.flash.intensity=0;this.kick=0
   }
   read(state,audio){
     const f=state.raw,t=state.time
@@ -188,7 +196,7 @@ export class Cast {
     for(const b of this.groups)b.flush()
   }
   paintImpacts(time,inSight,s){
-    const light=this.yard.flash
+    const light=this.street.flash
     light.intensity=0
     const shot=this.burst
     if(shot && time-shot.t<.077 && Math.cos(shot.a)*s.ax+Math.sin(shot.a)*s.ay>.9){

@@ -18,7 +18,7 @@ const lore=[
   'Twin tails fire a fan of barbs. Slip through the gap as the tails come up.',
   'Lowers its skull and charges in a straight line. Sidestep, then fire while it recovers.',
   'Its howl drives nearby mutants into a frenzy. Kill it before the others catch you.',
-  'Accurate and quick to reload. Your first line of defense in the yard.',
+  'Accurate and quick to reload. Your first line of defense on the street.',
   'Nine pellets per shell. Wait for a cluster before pulling the trigger.',
   'Controlled bursts keep the pack at a distance. A versatile mid-wave choice.',
   'Sustained fire with a 140-round belt. Leave enough room to reload.',
@@ -32,13 +32,11 @@ function loadProgress(){
 }
 async function boot(){
   const canvas=el('world')
-  const [sim,view]=await Promise.all([
-    binary('carnage.wasm').then(createSimulation),
-    makeView(canvas,f=>{
-      el('progress').style.width=Math.round(f*98)+'%'
-      text('load-text',f<.45?'Loading the facility':f<.94?'Preparing the swarm':'Starting the renderer')
-    })
-  ])
+  const sim=await createSimulation(await binary('carnage.wasm'))
+  const view=await makeView(canvas,sim.wrecks,f=>{
+    el('progress').style.width=Math.round(f*98)+'%'
+    text('load-text',f<.45?'Loading Mercer Street':f<.94?'Preparing the swarm':'Starting the renderer')
+  })
   const {state:s,tick,action}=sim
   const prefs=__REVIEW__?{}:loadProgress(),audio=new Sound()
   audio.music=prefs.music??true;audio.effects=prefs.effects??true;view.lightning=prefs.light??true
@@ -318,6 +316,6 @@ async function boot(){
 function failure(e){
   console.error(e);el('loading').hidden=false
   if(__REVIEW__)window.webkit?.messageHandlers?.check?.postMessage({end:String(e)+' '+e.stack})
-  text('load-text','Unable to open the yard. '+e.message)
+  text('load-text','Unable to open Mercer Street. '+e.message)
 }
 boot().catch(failure)

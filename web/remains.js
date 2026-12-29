@@ -16,7 +16,7 @@ export function remains(batch,n){
 }
 
 // The camera pans and zooms but never turns. Project the actual posed meshes
-// into the yard along its view rays. Store surface properties, not a lit image,
+// into the street along its view rays. Store surface properties, not a lit image,
 // so a muzzle flash or lightning still lights the oldest piles in the run.
 function capture(source){
   return new T.ShaderMaterial({

@@ -21,7 +21,7 @@ function scene(){
   return {marks,gore,pieces}
 }
 
-test('airborne drops land once and stay in the yard off camera',()=>{
+test('airborne drops land once and stay in the street off camera',()=>{
   const {marks,gore}=scene()
   gore.impact(2,1,1,0,0,0,false)
   assert.equal(gore.husks.length,0)

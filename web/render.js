@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {loadArt,environment} from './art.js'
-import {buildYard} from './yard.js'
+import {buildStreet} from './street.js'
 import {Cast} from './actors.js'
 import {CAST,FIRST_WEAPON,SHOP,TITLE} from './runtime.js'
 import {prepareArmor,previewKit} from './armor.js'
@@ -55,7 +55,7 @@ class Showcase {
   }
 }
 
-export async function makeView(canvas,progress) {
+export async function makeView(canvas,wrecks,progress) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
   if(__REVIEW__)renderer.debug.onShaderError=(gl,program,vert,frag)=>{
     throw Error([gl.getProgramInfoLog(program),gl.getShaderInfoLog(vert),gl.getShaderInfoLog(frag)].join('\n'))
@@ -71,9 +71,9 @@ export async function makeView(canvas,progress) {
   scene.environmentIntensity=.48
   const art=await loadArt(progress)
   prepareArmor(art)
-  const yard=buildYard(scene,art,renderer)
+  const street=buildStreet(scene,art,renderer,wrecks)
   const layer=new RemainsLayer(scene,renderer,art)
-  const cast=new Cast(scene,art,yard,layer)
+  const cast=new Cast(scene,art,street,layer)
   const preview=new Showcase(art,scene.environment)
   const view={width:31.5,height:18,zoom:31.5,target:21.5,preview,renderer,cast,lightning:true}
   let w=1,h=1
@@ -106,9 +106,9 @@ export async function makeView(canvas,progress) {
     camera.lookAt(s.x,z,-s.y)
     Object.assign(camera,{left:-width/2,right:width/2,top:height/2,bottom:-height/2})
     camera.updateProjectionMatrix()
-    yard.update(s,view.lightning,width)
     cast.update(s,dt,audio,width,height)
-    yard.stains.flush()
+    street.update(s,view.lightning,width,height)
+    street.stains.flush()
     renderer.render(scene,camera)
     if(s.phase===SHOP){
       preview.open(slot+FIRST_WEAPON)

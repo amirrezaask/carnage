@@ -15,7 +15,7 @@ pub struct Weather {
 impl Weather {
     pub fn new(seed: u32) -> Self {
         Self {
-            sky: 2,
+            sky: 3,
             rain: 0.78,
             mist: 0.26,
             wind: 0.14,
@@ -38,7 +38,7 @@ impl Weather {
         self.rain += ([0., 0.23, 0.78, 1.][self.sky] - self.rain) * blend;
         self.mist += ([1., 0.50, 0.26, 0.45][self.sky] - self.mist) * blend;
         self.wind += (self.target_wind - self.wind) * blend;
-        self.flash *= (-dt * 9.).exp();
+        self.flash *= (-dt * 5.8).exp();
         self.strike -= dt;
         if self.sky == 3 && self.strike <= 0. {
             self.flash = 1.;

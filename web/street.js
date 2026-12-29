@@ -1,5 +1,9 @@
 import * as T from 'three'
-import {Batch,pose,meshes,rand,softSpot} from './art.js'
+import {pose,rand,softSpot} from './art.js'
+import {firelight} from './firelight.js'
+import {district} from './district.js'
+import {blackout} from './blackout.js'
+import {TITLE} from './runtime.js'
 import {Stains} from './stains.js'
 
 const noiseGLSL=`
@@ -27,31 +31,21 @@ function surface(material,wet,stains,type='concrete') {
     if(type==='markings') {
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       float wear=.44*grit(worldFloor*vec2(53.,31.))+.38*grit(worldFloor*7.)+.18*grit(worldFloor*vec2(1.7,99.));
-      if(wear<.395)discard;
-      diffuseColor.rgb*=wear*.96;`)
-    }else if(type==='concrete'){
+      if(wear<.402)discard;
+      diffuseColor.rgb*=wear*.74;`)
+    }else if(type==='concrete'||type==='asphalt'){
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       float broken=grit(worldFloor*vec2(4.,3.));
       float flood=grit(worldFloor*.57)*.62+grit(worldFloor*1.41)*.30+broken*.08;
       float grain=grit(worldFloor*vec2(38.,52.));
       float puddle=smoothstep(.43,.64,flood+.09*uWet);
-      diffuseColor.rgb*=vec3(.68,.75,.81)*(.78+.36*broken-.185*puddle);
-      vec2 seam=abs(fract(worldFloor/4.+.5)-.5);
-      float dirt=1.-smoothstep(.0,.045,min(seam.x,seam.y));
-      diffuseColor.rgb*=1.-.44*dirt;`)
+      diffuseColor.rgb*=vec3(.67,.75,.84)*(.77+.36*broken-.28*puddle);
+      diffuseColor.rgb*=mix(vec3(.81),vec3(1.13),grit(worldFloor*.31));`)
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-      roughnessFactor=clamp(roughnessFactor*.77+.095+.05*grain-.085*puddle,.115,.63);`)
-    // Broken streaks beneath the amber service lamps. The normal texture and
-    // roughness field interrupt the reflection differently across each slab.
+      roughnessFactor=clamp(roughnessFactor*.52+.096+.081*grain-.17*puddle,.103,.58);`)
     shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-      vec2 scuff=vec2(broken-.5,grain-.5);
-      vec2 depth=30.-abs(worldFloor);
-      vec2 dx=abs(mod(worldFloor.yx+3.+depth*.52*sign(worldFloor)+scuff*.34,6.)-3.);
-      vec2 bands=exp(-dx*dx/(.22+max(depth,vec2(0.))*.19))*exp(-abs(depth-1.6)*.48);
-      float glow=max(bands.x,bands.y)*(.15+.45*grain+.5*puddle);
-      totalEmissiveRadiance+=vec3(.54,.185,.049)*glow*(.60+.56*uWet);
-      float cold=pow(.5+.5*cos(dot(worldFloor,vec2(.455,-.455))+.21*broken),5.);
-      totalEmissiveRadiance+=vec3(.032,.050,.066)*cold*(.16+grain*.36+puddle*.68);
+      float cold=pow(.5+.5*cos(dot(worldFloor,vec2(.455,-.455))+.23*broken),5.);
+      totalEmissiveRadiance+=vec3(.009,.017,.024)*cold*(.16+grain*.36+puddle*.68);
       `)
     }
     shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
@@ -101,7 +95,7 @@ function vapor(scene) {
         #include <colorspace_fragment>
       }`
   })
-  const puffs=new T.InstancedMesh(geo,mat,80)
+  const puffs=new T.InstancedMesh(geo,mat,96)
   puffs.count=0
   puffs.renderOrder=3
   puffs.frustumCulled=false
@@ -126,8 +120,11 @@ function shower(scene) {
         float endPt=step(1.,position.z);
         float q=position.z-endPt*2.;
         float fall=time*(.75+q*.5);
-        float y=fract(position.y+fall)+endPt*(.007+q*.018);
-        float x=fract(position.x+time*.033+y*(.055+.12*wind));
+        float base=fract(position.y+fall);
+        float drop=endPt*(.007+q*.018);
+        float slant=.055+.12*wind;
+        float x=fract(position.x+time*.033+base*slant)+drop*slant;
+        float y=base+drop;
         float vis=smoothstep(0.,.07,rain-fract(position.x*11.+position.y*87.));
         alpha=(.06+q*q*.29+flash*.2)*mix(.15,1.,endPt)*vis;
         gl_Position=vec4(x*2.-1.,1.-y*2.,0.,1.);
@@ -139,109 +136,78 @@ function shower(scene) {
   return uniforms
 }
 
-export function buildYard(scene,art,renderer) {
-  scene.background=new T.Color(0x070c10)
-  scene.fog=new T.FogExp2(0x12202b,.005)
+
+export function buildStreet(scene,art,renderer,wrecks){
+  scene.background=new T.Color(0x04080b)
+  scene.fog=new T.FogExp2(0x0d1822,.005)
   const wet={value:.78}
   const glow=softSpot()
-  const steam=vapor(scene),rain=shower(scene)
-  const ambient=new T.HemisphereLight(0xbfd9fc,0x524138,1.05)
-  const key=new T.DirectionalLight(0xc8dfff,2.12)
+  const steam=vapor(scene),rain=shower(scene),shade=blackout(scene)
+  const ambient=new T.HemisphereLight(0xbfd9fc,0x524138,.42)
+  const key=new T.DirectionalLight(0xb3d6fd,.92)
   key.castShadow=true
   key.shadow.mapSize.set(2048,2048)
   Object.assign(key.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:.1,far:90})
   key.shadow.camera.updateProjectionMatrix()
-  key.shadow.normalBias=.023; key.shadow.bias=-.00016; key.shadow.radius=1.65
-  const rim=new T.DirectionalLight(0xa6c9eb,.57)
+  key.shadow.normalBias=.023;key.shadow.bias=-.00016;key.shadow.radius=1.65
+  const rim=new T.DirectionalLight(0x93bded,.52)
   rim.position.set(1,2,-3)
   scene.add(key,key.target,rim,ambient)
-  const suit=new T.PointLight(0xc2e0ff,13,5.6,2)
+  const suit=new T.PointLight(0xc3e0ff,36,6.1,2)
+  const torch=new T.SpotLight(0xe4f3ff,132,13.4,.455,.66,1.74)
+  torch.castShadow=true
+  torch.shadow.mapSize.set(1024,1024)
+  torch.shadow.camera.near=.48
+  torch.shadow.bias=-.0002;torch.shadow.normalBias=.018
   const flash=new T.PointLight(0xff9a34,0,5.1,2)
-  scene.add(suit,flash)
-  const bulbs=Array.from({length:6},()=>{
-    const l=new T.PointLight(0xff9c4a,44,10,2);scene.add(l);return l
+  scene.add(suit,torch,torch.target,flash)
+  const bulbs=Array.from({length:5},()=>{
+    const l=new T.PointLight(0xff9c4a,0,8.5,2);scene.add(l);return l
   })
   const lamps=[]
-  const halo=new T.SpriteMaterial({map:glow,blending:T.AdditiveBlending,transparent:true,depthWrite:false,color:0xff9a42,opacity:.77})
-  function lamp(x,y,z){
-    const o=new T.Sprite(halo)
-    o.position.set(x,z,-y);o.scale.set(2.4,2.4,1)
+  const halos=new Map()
+  function lamp(x,y,z,color,strength,type){
+    if(!halos.has(color))halos.set(color,new T.SpriteMaterial({
+      map:glow,blending:T.AdditiveBlending,transparent:true,depthWrite:false,color,opacity:.81}))
+    const o=new T.Sprite(halos.get(color))
+    o.position.set(x,z,-y)
+    const size=type==='red'?1.68:type==='fire'?3.6:2.5
+    o.scale.set(size,size,1)
     o.renderOrder=4;scene.add(o)
-    lamps.push({x,y,z,dist:0})
-  }
-  function staticSet(name,poses,casts=true,receives=true) {
-    const b=new Batch(scene,art[name],poses.length,casts)
-    for(const entry of poses)b.add(pose(...entry))
-    b.flush()
-    for(const m of b.parts){
-      m.receiveShadow=receives
-      m.instanceMatrix.setUsage(T.StaticDrawUsage)
-      m.computeBoundingSphere()
-      m.frustumCulled=true
-    }
+    lamps.push({x,y,z,color,strength,type,dist:0,o,size})
   }
   const stains=new Stains(renderer)
-  for(const p of meshes(art.Deck))surface(p.material,wet,stains)
-  for(const p of meshes(art.Zone))surface(p.material,wet,stains,'markings')
-  for(const p of meshes(art.Drain))surface(p.material,wet,stains,'drain')
-  const tiles=[],grates=[],zones=[]
-  for(let x=-8;x<8;x++)for(let y=-8;y<8;y++)
-    tiles.push([4*x+2,4*y+2,0,(x*13+y*7)%4*Math.PI/2])
-  for(let i=-2;i<=2;i++)for(let j=-8;j<8;j++)
-    grates.push([4*j+2,12*i+.5,.003,Math.PI/2])
-  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)
-    zones.push([18*i+3.17,18*j-3.87,.008,0,.84])
-  staticSet('Deck',tiles,false)
-  staticSet('Drain',grates,false)
-  staticSet('Zone',zones,false)
-  for(let side=0;side<4;side++){
-    const far=side<2, yaw=side*Math.PI/2
-    const c=Math.cos(yaw),s=Math.sin(yaw)
-    const at=(x,y)=>[x*c-y*s,x*s+y*c]
-    const wall=[],pipes=[],crates=[],lights=[]
-    for(let i=-5;i<5;i++){
-      const y=i*6+3
-      wall.push([...at(31.3,y),0,yaw,1,far?1:.13,1])
-      if(far){
-        pipes.push([...at(32.76,y-3),5.24,yaw+Math.PI/2,7,7,7,-Math.PI/2])
-        pipes.push([...at(33.94,y-3),4.82,yaw+Math.PI/2,7,7,7,-Math.PI/2])
-        lamp(...at(30.35,y-2.83),2.6)
-        steam.add(...at(28.55,y),1.04,7.3,3.8)
-        steam.add(...at(28.99,y-1.65),1.78,5.4,3.8)
-        if(i%2===0) {
-          crates.push([...at(29.76,y),0,yaw,1.46])
-          lights.push([...at(29.76,y),.46,yaw,1.5])
-        }
-      } else {
-        pipes.push([...at(30.92,y-3),.4,yaw+Math.PI/2,7,7,7,-Math.PI/2])
-        lamp(...at(30.43,y-2.83),.54)
-        steam.add(...at(30.1,y),.24,5.2,2.45)
-      }
-    }
-    staticSet('Turbine',wall)
-    staticSet('Pipe',pipes)
-    if(crates.length){staticSet('DepotCrate',crates);staticSet('WorkLight',lights)}
-  }
-  return {flash,glow,key,stains,update(state,lightning,width){
-    const f=lightning?state.flash:0
-    const x=state.x, y=state.y
+  district(scene,{...art,glow},wrecks,(mat,type)=>surface(mat,wet,stains,type),lamp,steam)
+  const fires=firelight(scene,lamps,noiseGLSL)
+  return {flash,glow,key,stains,pulse:0,update(s,lightning,width,height){
+    const f=lightning?Math.min(1,s.flash*1.65):0
+    const x=s.x,y=s.y,title=s.phase===TITLE
     key.position.set(x-14,26,-y-12)
     key.target.position.set(x,0,-y)
-    key.intensity=2.1+f*7.5
-    ambient.intensity=1.04+f*1.3
-    suit.position.set(x-.54,3.25,-y+.6)
-    wet.value=state.rain
-    scene.fog.density=.0035+.0038*state.mist
-    for(const l of lamps) l.dist=(x-l.x)**2+(y-l.y)**2
+    key.intensity=(title?2.16:.91)+f*5.2
+    ambient.intensity=(title?.78:.42)+f*.94
+    scene.environmentIntensity=(title?.38:.17)+.29*f
+    suit.position.set(x-.54,2.95,-y+.6)
+    torch.position.set(x+s.ax*.54+s.ay*.07,1.62,-y-s.ay*.54+s.ax*.07)
+    torch.target.position.set(x+s.ax*7.6,.18,-y-s.ay*7.6)
+    torch.intensity=title?87:139
+    wet.value=s.rain
+    scene.fog.density=.0035+.0038*s.mist
+    for(const l of lamps)l.dist=(x-l.x)**2+(y-l.y)**2
     lamps.sort((a,b)=>a.dist-b.dist)
     for(let i=0;i<bulbs.length;i++){
       const l=lamps[i]
-      bulbs[i].position.set(l.x-Math.sign(l.x)*.39,l.z,-l.y+Math.sign(l.y)*.39)
-      bulbs[i].intensity=(l.z>1?48:9)*Math.min(1,Math.max(0,(width*.85+3-Math.sqrt(l.dist))/7))
+      const flicker=l.type==='fire'?1+.12*Math.sin(s.time*14+l.x)+.094*Math.sin(s.time*32+l.y):1
+      bulbs[i].position.set(l.x,l.z,-l.y)
+      bulbs[i].color.setHex(l.color)
+      bulbs[i].intensity=l.strength*Math.min(1,Math.max(0,(width*.68+5-Math.sqrt(l.dist))/7))*flicker
+      l.o.scale.set(l.size*flicker,l.size*flicker,1)
     }
-    steam.uniforms.time.value=rain.time.value=state.time
-    steam.uniforms.wind.value=rain.wind.value=state.wind
-    steam.uniforms.mist.value=state.mist
-    rain.rain.value=state.rain;rain.flash.value=f
+    steam.uniforms.time.value=rain.time.value=s.time
+    steam.uniforms.wind.value=rain.wind.value=s.wind
+    steam.uniforms.mist.value=s.mist
+    rain.rain.value=s.rain;rain.flash.value=f
+    fires(s)
+    shade(s,width,height,f,flash,this.pulse)
   }}
 }

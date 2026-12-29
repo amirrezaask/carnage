@@ -52,7 +52,7 @@ export async function loadArt(progress) {
         if(mat.name==='Ceramic'||mat.name==='flood_lights_glass'){
           mat.emissive.setHex(0xffbb6a);mat.emissiveIntensity=5.5
         }
-        if(['Deck','Turbine','Pipe','Drain','DepotCrate'].includes(key)){
+        if(['Deck','Street','Drain'].includes(key)){
           for(const map of [mat.map,mat.roughnessMap,mat.normalMap])if(map)map.anisotropy=4
         }
         m.castShadow=true;m.receiveShadow=true
@@ -70,6 +70,7 @@ export async function loadArt(progress) {
     }
   }
   await Promise.all([load(),load(),load()])
+  for(const node of art.Street.children)art[node.name]=node
   // Walking poses and stationary models have identical UVs. Load and upload
   // just one copy of each PBR map across the full set of poses and debris.
   for(const name of ['Operator',...SPECIES]){

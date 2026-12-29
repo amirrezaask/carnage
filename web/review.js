@@ -104,7 +104,7 @@ async function armorSheets({renderer,preview},shot){
     if(!page){
       c.fillStyle='#090e12';c.fillRect(0,0,960,60)
       text(32,28,'CARNAGE','24px Impact')
-      text(33,44,'TURBINE YARD   /   FIELD GUIDE','bold 10px Menlo',amber)
+      text(33,44,'MERCER STREET   /   FIELD GUIDE','bold 10px Menlo',amber)
       for(const [i,label] of ['I   BARE','II   PLATED','III   ELITE'].entries()){
         const x=344+242*i
         text(x,27,label,'bold 15px Menlo',i?amber:grey,'center')
@@ -140,7 +140,7 @@ async function checkNative(ctx,trial,send){
     await frame()
     await frame()
     await send({shot:name})
-    await send({log:name+'   '+view.cast.visibleCount+' active on screen, '+view.cast.gore.visible+' recent, '+view.cast.gore.layer.total+' settled, '+view.cast.yard.stains.count+' floor marks'})
+    await send({log:name+'   '+view.cast.visibleCount+' active on screen, '+view.cast.gore.visible+' recent, '+view.cast.gore.layer.total+' settled, '+view.cast.street.stains.count+' floor marks'})
   }
   await send({log:'Ready '+canvas.width+' × '+canvas.height+' / '+trial+' in '+Math.round(performance.now())+'ms'})
   if(trial==='clip'||trial==='mix')return record(ctx,send,trial==='clip')
@@ -187,8 +187,29 @@ async function checkNative(ctx,trial,send){
   }
   if(trial==='perf'||trial==='stress')return benchmark(ctx,send,trial==='stress')
   step(1/30)
-  await shot('yard')
+  await shot('street')
   if(trial==='quick')return
+  if(trial==='blackout'){
+    sim.action(101)
+    view.zoom=view.target=21.5
+    step(1/30,[0,0,6.6,-1.68,false])
+    await shot('beam')
+    step(1/30,[0,0,-6.6,1.68,false])
+    await shot('reverse')
+    // Let the first storm play out in a fresh run, then compare exactly
+    // the same simulation frame with and without the lightning preference.
+    returnHome()
+    sim.action(DEPLOY,1803)
+    const s=sim.tick()
+    for(let i=0;i<500&&s.flash<.96;i++)sim.tick(1/120,0,0,.74,-.45)
+    if(s.flash<.96)throw Error('Missing opening lightning')
+    step(0)
+    await shot('lightning')
+    view.lightning=false
+    step(0)
+    await shot('disabled')
+    return
+  }
   for(const level of [1,5]){
     returnHome()
     sim.action(104,level)
@@ -230,7 +251,7 @@ async function benchmark({sim,view,step},send,remains){
       g.impact(6+22*r(),6+22*r(),-2,r()*Math.PI*2,i%5,i%SPECIES.length,true,false,5)
       if(i%20===19){
         g.draw(0,()=>false)
-        view.cast.yard.stains.flush()
+        view.cast.street.stains.flush()
       }
     }
   }
