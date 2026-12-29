@@ -11,15 +11,21 @@ out=root/'Intermediate'/'Exchange'
 out.mkdir(parents=True,exist_ok=True)
 sizes={'Operator':1.85,'Runner':1.77,'Brute':2.47,'Leaper':2.12,'Spitter':2.63,
        'Stalker':2.04,'Stinger':2.54,'Ravager':3.51,'Bellower':2.76,
+       'Hound':2.17,'Weaver':2.48,'Husk':2.26,'Shade':2.51,
        'Carbine':1.005,'Sidearm':.206,'Rotary':1.13,'PumpGun':1.058,'Launcher':1.27}
 angles={'Operator':90,'Brute':90,'Runner':90,'Spitter':90,'Leaper':90,
         'Stalker':90,'Stinger':90,'Ravager':-90,'Bellower':180,
+        'Hound':90,'Weaver':90,'Husk':90,'Shade':-90,
         'Sidearm':90,'Rotary':90,'Carbine':-90,'PumpGun':0,'Launcher':0}
 count=12
 
 # Bind the two armor pieces to joints on the original rigs. glTF extras store
 # these sampled positions in game space, including the per-frame floor offset.
 sockets={
+    'Hound':('spine mid_35','spine up 2 _25','head_23'),
+    'Weaver':('Back2_Armature','Head_Armature','R_Mand_1_Armature'),
+    'Husk':('joint1_00','joint3_01','joint32_011'),
+    'Shade':('joint2_037','joint3_038','joint4_039'),
     'Runner':('Torso_48','Neck_12','Head_11'),
     'Brute':('chest_013','neck_061','head_062'),
     'Leaper':('Spine_Mid_010','CollerBone_013','Head_016'),
@@ -35,6 +41,8 @@ def bake(name,sources,transform):
     for base in sources:
         if base.type!='MESH' or base.name.startswith('Icosphere') or not base.material_slots:continue
         material=base.material_slots[0].material
+        if name=='Weaver' and not base.name.startswith('Spider_'):continue
+        if name=='Husk' and base.name in ('Object_9','Object_10'):continue
         if not material or material.name in ('fsb_patch','material_0','Null.001','Krinkov'):continue
         if name=='Operator' and base.name=='Object_137':continue
         # A detached helper mesh on the imported scorpion is at camera scale.
@@ -62,7 +70,7 @@ def finish_skin(path, subject):
     length, = struct.unpack_from('<I', raw, 12)
     header = json.loads(raw[20:20+length])
     for material in header['materials']:
-        pbr = material['pbrMetallicRoughness']
+        pbr = material.setdefault('pbrMetallicRoughness',{})
         if subject == 'Brute':
             pbr['baseColorFactor'] = [.53, .135, .12, 1]
             pbr['roughnessFactor'] = .85
@@ -72,6 +80,13 @@ def finish_skin(path, subject):
             pbr.update(baseColorFactor=[1,.72,.56,1],metallicFactor=.28,roughnessFactor=.48)
         elif subject=='Bellower':
             pbr.update(baseColorFactor=[1,.51,.42,1],metallicFactor=.02,roughnessFactor=.57)
+        elif subject=='Shade' and material['name'] in ('furCards_shader','feather_shader'):
+            material.update(alphaMode='MASK',alphaCutoff=.47,doubleSided=True)
+            pbr.update(roughnessFactor=.84,metallicFactor=.06)
+        elif subject=='Husk':
+            pbr.update(baseColorFactor=[1,.42,.18,1],roughnessFactor=.55,metallicFactor=.21)
+        elif subject=='Weaver':
+            pbr.update(baseColorFactor=[.69,.55,.49,1],roughnessFactor=.53,metallicFactor=.19)
         elif material['name'] != 'Venom':
             pbr['metallicFactor'] = .12
             pbr['roughnessFactor'] = .96 if subject == 'Leaper' else .80
@@ -89,7 +104,7 @@ def export(name,objects):
     motion=name.endswith('Motion')
     bpy.ops.export_scene.gltf(filepath=str(out/(name+'.glb')),export_format='GLB',use_selection=True,
                               export_cameras=False,export_lights=False,export_animations=False,export_extras=True,
-                              export_image_format='NONE' if motion else 'JPEG',export_jpeg_quality=90)
+                              export_image_format='NONE' if motion else 'AUTO' if name=='Shade' else 'JPEG',export_jpeg_quality=90)
     if not motion:finish_skin(out/(name+'.glb'), name)
 
 for name,size in sizes.items():
@@ -99,9 +114,10 @@ for name,size in sizes.items():
     sources=list(scene.objects)
     arm=next((o for o in sources if o.type=='ARMATURE'),None)
     base=Matrix.Rotation(math.radians(angles[name]),4,'Z')
+    limit={'Hound':768,'Husk':768,'Weaver':768,'Shade':640}.get(name,1024)
     for image in bpy.data.images:
-        if max(image.size)>1024:
-            ratio=1024/max(image.size)
+        if max(image.size)>limit:
+            ratio=limit/max(image.size)
             image.scale(*[max(1,round(n*ratio)) for n in image.size])
     moving=[]
     for frame in range(-1,count if arm else 0):
@@ -126,6 +142,18 @@ for name,size in sizes.items():
             if name in sockets:
                 world=ground@normalization@base@arm.matrix_world
                 o['mounts']=[round(c,4) for joint in sockets[name] for c in world@arm.pose.bones[joint].head]
+        if name=='Weaver':
+            # Center the mask between both animated chelicerae.
+            left=world@arm.pose.bones['L_Mand_1_Armature'].head
+            right=world@arm.pose.bones['R_Mand_1_Armature'].head
+            o['mounts']=list(o['mounts'])[:6]+list((left+right)*.5)
+        if name=='Husk':
+            # The source rig drives the legs. Mount the chest plate higher
+            # on its rigid shell and center the visor between the two claws.
+            body=world@arm.pose.bones['joint1_00'].head
+            neck=world@arm.pose.bones['joint3_01'].head
+            face=world@arm.pose.bones['joint29_09'].head
+            o['mounts']=list(body+Vector((0,0,.62)))+list(neck+Vector((0,0,.33)))+list(face)
         if name=='Spitter':
             if frame==-1:
                 jaw=[v.index for v in o.data.vertices if v.co.x>1.17 and v.co.z>.42]
@@ -141,7 +169,8 @@ for name,size in sizes.items():
         # Keep the posed static mesh at its original detail level for the
         # model viewer. Only reduce the repeated walking poses.
         ratio={'Operator':.61,'Leaper':.235,'Runner':.44,'Spitter':.67,
-               'Stinger':.181,'Ravager':.56,'Bellower':.40}
+               'Stinger':.181,'Ravager':.56,'Bellower':.40,
+               'Hound':.51,'Weaver':.156,'Husk':.34,'Shade':.255}
         if frame>=0 and name in ratio:
             dec=o.modifiers.new('Gameplay','DECIMATE')
             dec.ratio=ratio[name]

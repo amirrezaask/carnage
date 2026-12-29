@@ -97,7 +97,8 @@ def section(source,kind,index,axis,limits):
         if axis==2:
             core=Vector((-.41 if kind=='Bellower' else -.06,0,bound))
         else:
-            heights={'Runner':.59,'Spitter':.48,'Leaper':.67,'Stalker':1.07,'Stinger':.34,'Ravager':.74}
+            heights={'Runner':.59,'Spitter':.48,'Leaper':.67,'Stalker':1.07,'Stinger':.34,'Ravager':.74,
+                     'Hound':.63,'Weaver':.56}
             core=Vector((bound,0,heights[kind]))
         for j in range(6):
             pos=core+Vector([rng.uniform(-.8,.8)*span for _ in range(3)])
@@ -136,7 +137,9 @@ def section(source,kind,index,axis,limits):
 for kind,axis,lo,hi in [('Runner',0,-.17,.37),('Brute',2,.95,1.88),
                          ('Spitter',0,.06,.65),('Leaper',0,-.09,.46),
                          ('Stalker',0,-.24,.42),('Stinger',0,-.14,.36),
-                         ('Ravager',0,-.10,.85),('Bellower',2,1.26,2.18)]:
+                         ('Ravager',0,-.10,.85),('Bellower',2,1.26,2.18),
+                         ('Hound',0,-.08,.54),('Weaver',0,-.36,.00),
+                         ('Husk',2,.51,1.04),('Shade',2,.79,1.47)]:
     bpy.ops.import_scene.gltf(filepath=str(folder/(kind+'.glb')))
     source=bpy.context.selected_objects[0]
     # The game resolves these names back to the live actor materials, so

@@ -69,6 +69,9 @@ def sample_stride(scene, sources, name, arm, frame, count):
             if arm.animation_data.action.name != walk:
                 raise ValueError("Missing walk cycle for "+name)
         key = (28 if name == "Spitter" else 99) * max(0,t)
+    elif name in ('Hound','Weaver','Husk','Shade'):
+        start,period={'Hound':(605,16),'Weaver':(1,40),'Husk':(1,99),'Shade':(1,71)}[name]
+        key=start+period*max(0,t)
     elif name in ('Ravager','Bellower','Stalker'):
         key = {'Ravager':68,'Bellower':96,'Stalker':48}[name]*max(0,t)
     elif name == "Brute" and frame >= 0:

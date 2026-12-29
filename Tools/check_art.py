@@ -5,7 +5,7 @@ from math import isfinite
 
 project=Path(__file__).resolve().parents[1]
 folder=project/'Intermediate'/'Exchange'
-characters=['Operator','Brute','Runner','Spitter','Leaper','Stalker','Stinger','Ravager','Bellower']
+characters=['Operator','Brute','Runner','Spitter','Leaper','Stalker','Stinger','Ravager','Bellower','Hound','Weaver','Husk','Shade']
 static=characters+'Plate Mask Sidearm PumpGun Carbine Rotary Launcher Remains Muzzle Case Deck Drain Street'.split()
 targets=static+[name+'Motion' for name in characters]
 assert {file.stem for file in folder.glob('*.glb')}>=set(targets)-{'Street'}
