@@ -93,9 +93,9 @@ void AStormMode::Review()
         Field.run.rounds[3] = Night::guns[3].capacity;
         Field.run.selected = 3;
     }
-    if (ReviewFrame == 575)
+    if (ReviewFrame == 590)
         ReviewStart = FPlatformTime::Seconds();
-    if (ReviewFrame >= 575 && ReviewFrame <= 755 && ReviewFrame % 20 == 15)
+    if (ReviewFrame >= 590 && ReviewFrame <= 770 && ReviewFrame % 20 == 10)
     {
         auto *PC = GetWorld()->GetFirstPlayerController();
         int32 W = 0, H = 0, Inside = 0;
@@ -103,29 +103,30 @@ void AStormMode::Review()
         for (const auto &E : Field.foes)
         {
             FVector2D Pixel;
-            if (PC->ProjectWorldLocationToScreen(FVector(E.pos.x, E.pos.y, 70), Pixel) &&
-                Pixel.X >= 0 && Pixel.X < W && Pixel.Y >= 0 && Pixel.Y < H)
+            if (PC->ProjectWorldLocationToScreen(FVector(E.pos.x, E.pos.y, 70), Pixel) && Pixel.X >= 0 &&
+                Pixel.X < W && Pixel.Y >= 0 && Pixel.Y < H)
                 ++Inside;
         }
         ReviewMinimum = FMath::Min(ReviewMinimum, Inside);
-        if (ReviewFrame == 755)
+        if (ReviewFrame == 770)
         {
             const double Elapsed = FPlatformTime::Seconds() - ReviewStart;
             UE_LOG(LogTemp, Display,
-                   TEXT("Carnage combat review: %dx%d, min %d onscreen centers, %d kills, hp %d, %.1f FPS over %.2fs"),
+                   TEXT("Carnage combat review: %dx%d, min %d onscreen centers, %d kills, hp %d, %.1f FPS "
+                        "over %.2fs"),
                    W, H, ReviewMinimum, Field.run.kills, Field.run.hp, 180. / Elapsed, Elapsed);
         }
     }
-    if (ReviewFrame == 632)
+    if (ReviewFrame == 569)
         Snapshot(TEXT("Swarm"));
-    if (ReviewFrame >= 770 && ReviewFrame < 1170)
+    if (ReviewFrame >= 775 && ReviewFrame < 1175)
     {
         bReadyScreen = true;
-        InspectIndex = (ReviewFrame - 770) / 40;
-        if ((ReviewFrame - 770) % 40 == 36)
+        InspectIndex = (ReviewFrame - 775) / 40;
+        if ((ReviewFrame - 775) % 40 == 36)
             Snapshot(*FString::Printf(TEXT("Inspect%02d"), InspectIndex));
     }
-    if (ReviewFrame == 1170)
+    if (ReviewFrame == 1175)
         FPlatformMisc::RequestExit(false);
 #endif
 }

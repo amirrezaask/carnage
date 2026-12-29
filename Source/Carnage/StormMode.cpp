@@ -100,7 +100,7 @@ AStormMode::AStormMode()
 }
 void AStormMode::ResetRun()
 {
-    Field = Night::Arena(FPlatformTime::Cycles());
+    Field = Night::Arena(bReview ? 819 : FPlatformTime::Cycles());
     Field.player = {1800, 1800};
     Field.aim = {.95f, -.3f};
     Highlight = 1;
@@ -189,7 +189,8 @@ void AStormMode::BuildYard()
     Vents->SetMaterial(0, Finish(TEXT("Vent")));
     Vents->SetCastShadow(false);
     Vents->RegisterComponent();
-    const auto Billboard = FRotationMatrix::MakeFromXZ(Angle.RotateVector({0, 1, 0}), -Angle.Vector()).Rotator();
+    const auto Billboard =
+        FRotationMatrix::MakeFromXZ(Angle.RotateVector({0, 1, 0}), -Angle.Vector()).Rotator();
     Poses.SetNum(PartCount);
     for (int32 I = 0; I < PartCount; ++I)
     {
@@ -227,8 +228,8 @@ void AStormMode::BuildYard()
         }
         else if (I == Pool || I == Ichor)
             M->SetMaterial(0, Finish(I == Pool ? TEXT("Blood") : TEXT("Ichor")));
-        M->SetCastShadow(I != Blood && I != Brass && I != Zone && I != Drain && I != Deck &&
-                         I != Tracer && I != FlashMesh && I != Pool && I != Ichor && I != ShellCase);
+        M->SetCastShadow(I != Blood && I != Brass && I != Zone && I != Drain && I != Deck && I != Tracer &&
+                         I != FlashMesh && I != Pool && I != Ichor && I != ShellCase);
         M->RegisterComponent();
         // Distance-based streaming underestimates detail in our ortho view.
         if (I < Muscle || I >= StrideStart)
@@ -266,7 +267,8 @@ void AStormMode::BuildYard()
             Place(Pipe, R.RotateVector({3050, Y - 300, 415}), R.Yaw + 90, 7.f, -90);
             Lamp(World, R.RotateVector({2970, Y - 275, 256}), {1, .32f, .065f}, 12700, 990);
             Vents->AddInstance(FTransform(Billboard, R.RotateVector({2842, Y, 143}), FVector(8.7, 4.9, 1)));
-            Vents->AddInstance(FTransform(Billboard, R.RotateVector({2920, Y - 163, 232}), FVector(7.6, 5.4, 1)));
+            Vents->AddInstance(
+                FTransform(Billboard, R.RotateVector({2920, Y - 163, 232}), FVector(7.6, 5.4, 1)));
             if (I % 2 == 0)
             {
                 Place(DepotCrate, R.RotateVector({2990, Y, 0}), R.Yaw, 1.43f);
@@ -352,9 +354,13 @@ void AStormMode::Tick(float Seconds)
     if (!PC || !View)
         return;
     if (bReview)
+    {
+        // Keep the simulated load identical across rendering configurations.
+        Seconds = 1.f / 60;
         Review();
-    auto Press = [PC](FKey Key) { return PC->WasInputKeyJustPressed(Key); };
-    auto Held = [PC](FKey Key) { return PC->IsInputKeyDown(Key); };
+    }
+    auto Press = [PC, this](FKey Key) { return !bReview && PC->WasInputKeyJustPressed(Key); };
+    auto Held = [PC, this](FKey Key) { return !bReview && PC->IsInputKeyDown(Key); };
     auto &Run = Field.run;
     if (Press(EKeys::M))
     {
@@ -412,7 +418,7 @@ void AStormMode::Tick(float Seconds)
             Highlight = I;
             Run.equip(I);
         }
-    if (Run.phase == Night::Phase::Shop)
+    if (Run.phase == Night::Phase::Shop && !bReview)
         HandleShop(PC);
     else if (Run.phase == Night::Phase::Dead)
     {
@@ -534,8 +540,8 @@ void AStormMode::Inspect(APlayerController *PC, float Seconds)
     }
     const int Turn = PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A);
     InspectYaw += Turn * Seconds * 105;
-    InspectZoom = FMath::Clamp(InspectZoom + .1f * (Press(EKeys::MouseScrollDown) -
-                                                 Press(EKeys::MouseScrollUp)), .43f, 1.4f);
+    InspectZoom = FMath::Clamp(
+        InspectZoom + .1f * (Press(EKeys::MouseScrollDown) - Press(EKeys::MouseScrollUp)), .43f, 1.4f);
     const int Id = Soldier + InspectIndex;
     auto *Mesh = Meshes[Id]->GetStaticMesh().Get();
     if (!Mesh)
@@ -680,18 +686,19 @@ void AStormHUD::DrawHUD()
     if (Mode->InspectIndex >= 0)
     {
         constexpr const TCHAR *Titles[] = {
-            TEXT("OPERATOR"), TEXT("RUNNER"), TEXT("BRUTE"), TEXT("SPITTER"), TEXT("LEAPER"),
-            TEXT("SIDEARM"), TEXT("SHOTGUN"), TEXT("RIFLE"), TEXT("MINIGUN"), TEXT("LAUNCHER")};
+            TEXT("OPERATOR"), TEXT("RUNNER"),  TEXT("BRUTE"), TEXT("SPITTER"), TEXT("LEAPER"),
+            TEXT("SIDEARM"),  TEXT("SHOTGUN"), TEXT("RIFLE"), TEXT("MINIGUN"), TEXT("LAUNCHER")};
         constexpr const TCHAR *Artists[] = {
-            TEXT("SpatialNeglect"), TEXT("DM-913"), TEXT("DJMaesen"), TEXT("Timsblends"),
-            TEXT("legitbanana"), TEXT("Urpo"), TEXT("Johan Pindeville"), TEXT("SpatialNeglect"),
-            TEXT("Alexander_Borisevich"), TEXT("Tactical_Beard")};
+            TEXT("SpatialNeglect"),   TEXT("DM-913"),         TEXT("DJMaesen"),
+            TEXT("Timsblends"),       TEXT("legitbanana"),    TEXT("Urpo"),
+            TEXT("Johan Pindeville"), TEXT("SpatialNeglect"), TEXT("Alexander_Borisevich"),
+            TEXT("Tactical_Beard")};
         const int I = Mode->InspectIndex;
         const float X = 43 * S;
         DrawRect(Ink, 0, H - 192 * S, 417 * S, 192 * S);
         DrawRect(Amber, X, H - 158 * S, 31 * S, 4 * S);
-        TextAt(FString::Printf(TEXT("FIELD FILE    /    %02d    OF    10"), I + 1),
-               X + 45 * S, H - 167 * S, .7f, Amber);
+        TextAt(FString::Printf(TEXT("FIELD FILE    /    %02d    OF    10"), I + 1), X + 45 * S, H - 167 * S,
+               .7f, Amber);
         TextAt(Titles[I], X, H - 136 * S, 1.56f, White);
         TextAt(FString::Printf(TEXT("%s    /    CC BY 4.0"), Artists[I]), X, H - 81 * S, .64f, White);
         TextAt(TEXT("LEFT / RIGHT    Browse        C    Return"), X, H - 44 * S, .69f, Amber);
@@ -704,8 +711,8 @@ void AStormHUD::DrawHUD()
         const float Layer = Rain.FRand();
         const float Fall = Time * (.65f + .64f * Layer);
         const float Y = FMath::Frac(Rain.FRand() + Fall) * H;
-        const float X = FMath::Frac(Rain.FRand() + Time * .066f +
-                                   Y / H * (.035f + F.weather.wind * .13f) + .1f) * W;
+        const float X =
+            FMath::Frac(Rain.FRand() + Time * .066f + Y / H * (.035f + F.weather.wind * .13f) + .1f) * W;
         const float Alpha = .082f + Layer * Layer * .235f + (Mode->bLightning ? F.weather.flash * .12f : 0);
         FCanvasTileItem Drop(FVector2D(X, Y), FVector2D(S * (.54 + .47 * Layer), S * (7 + 12 * Layer)),
                              FLinearColor(.51f, .65f, .78f, Alpha));
