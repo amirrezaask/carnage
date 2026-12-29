@@ -72,7 +72,7 @@ sys.exit(not files or not all(Path(f).is_file() for f in files))
         python3 Tools/guard.py bash Tools/model.sh
     fi
     python3 Tools/check_art.py
-    python3 Tools/guard.py "$editor" "$project" -run=pythonscript -script="$PWD/Tools/import_assets.py" -unattended -AllowCommandletRendering -nosound -stdout
+    python3 Tools/guard.py python3 Tools/reimport.py "$editor" "$project" -run=pythonscript -script="$PWD/Tools/import_assets.py" -unattended -AllowCommandletRendering -nosound -stdout
     [[ -s "$receipt" ]] || { echo "Unreal did not confirm the asset import." >&2; exit 1; }
 fi
 case "${1:-play}" in

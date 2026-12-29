@@ -70,12 +70,6 @@ for asset in library.list_assets("/Game/Carnage/Models", recursive=True, include
         settings.set_editor_property("override_blend_mode", True)
         settings.set_editor_property("blend_mode", ue.BlendMode.BLEND_OPAQUE)
         mat.set_editor_property("base_property_overrides", settings)
-    if "/Brute" in asset and mat.get_name() == "material":
-        edit.set_material_instance_vector_parameter_value(mat, "BaseColorFactor",
-                                                          ue.LinearColor(.53, .135, .12, 1))
-        edit.set_material_instance_scalar_parameter_value(mat, "RoughnessFactor", .62)
-    if "/Spitter" in asset:
-        edit.set_material_instance_scalar_parameter_value(mat, "MetallicFactor", .14)
     for flag in usage:
         edit.set_material_usage_override(mat, flag, True, True)
     edit.update_material_instance(mat)

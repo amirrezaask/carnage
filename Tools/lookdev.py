@@ -1,6 +1,6 @@
 """Offline look development with the same meshes as the live game."""
 import bpy, math, sys, random
-from mathutils import Vector, Euler
+from mathutils import Vector
 from pathlib import Path
 random.seed(31)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -51,7 +51,8 @@ for i in range(-3,3):
             light((9.51,k,.95) if not side else (k,9.51,.95),(1,.46,.17),156,.25)
 place('Zone',(3.17,-3.87,.007),0,0,.84)
 place('Operator',(0,0,.012),-1.024)
-group(0,0,-1.024)('Carbine',(.365,-.065,1.455))
+yaw=-1.024
+place('Carbine',(.37*math.cos(yaw)+.06*math.sin(yaw), .37*math.sin(yaw)-.06*math.cos(yaw), 1.462), yaw)
 used=[]
 for i in range(120):
     a=random.random()*math.tau

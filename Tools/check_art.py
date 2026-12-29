@@ -17,6 +17,12 @@ for name in targets:
         file.seek(0,2)
         assert file.tell()==length
     assert all('uri' not in image for image in doc.get('images',[])),name
+    if name.startswith('Spitter'):
+        venom=next(m for m in doc['materials'] if m['name']=='Venom')
+        assert 'emissiveTexture' in venom
+    if name in ('Operator','Leaper','Runner','Spitter'):
+        tris=sum(doc['accessors'][p['indices']]['count']//3 for p in doc['meshes'][0]['primitives'])
+        assert tris >= {'Operator':60000,'Leaper':41000,'Runner':22000,'Spitter':14500}[name],name
     if name.endswith('Motion'):
         assert len(doc['meshes'])==12,name
         names={mesh['name'] for mesh in doc['meshes']}

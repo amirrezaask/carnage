@@ -1,10 +1,11 @@
 """Normalize licensed GLBs and sample posed geometry for instanced crowds."""
-import bpy, math, sys
+import bpy, json, math, struct, sys
 from pathlib import Path
 from mathutils import Vector, Matrix
 root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Tools'))
-from pose import pose,chains
+from pose import sample_stride
+from venom import throat
 
 out=root/'Intermediate'/'Exchange'
 out.mkdir(parents=True,exist_ok=True)
@@ -31,10 +32,33 @@ def bake(name,sources,transform):
         bpy.context.scene.collection.objects.link(o)
         o.select_set(True)
     bpy.context.view_layer.objects.active=parts[0]
-    bpy.ops.object.join()
+    if len(parts)>1:
+        bpy.ops.object.join()
     o=bpy.context.object
     bpy.ops.object.material_slot_remove_unused()
     return o
+
+def finish_skin(path, subject):
+    """Retain the source images and set consistent PBR factors across renderers."""
+    if subject not in ('Brute', 'Leaper', 'Spitter'):
+        return
+    raw = path.read_bytes()
+    length, = struct.unpack_from('<I', raw, 12)
+    header = json.loads(raw[20:20+length])
+    for material in header['materials']:
+        pbr = material['pbrMetallicRoughness']
+        if subject == 'Brute':
+            pbr['baseColorFactor'] = [.53, .135, .12, 1]
+            pbr['roughnessFactor'] = .85
+        elif material['name'] != 'Venom':
+            pbr['metallicFactor'] = .12
+            pbr['roughnessFactor'] = .96 if subject == 'Leaper' else .80
+    meta = json.dumps(header, separators=(',', ':')).encode()
+    meta += b' ' * (-len(meta) % 4)
+    binary = raw[20+length:]
+    prefix = struct.pack('<4sIII4s', b'glTF', 2, 20+len(meta)+len(binary), len(meta), b'JSON')
+    path.write_bytes(prefix+meta+binary)
+
 
 def export(name,objects):
     bpy.ops.object.select_all(action='DESELECT')
@@ -42,7 +66,8 @@ def export(name,objects):
     bpy.context.view_layer.objects.active=objects[0]
     bpy.ops.export_scene.gltf(filepath=str(out/(name+'.glb')),export_format='GLB',use_selection=True,
                               export_cameras=False,export_lights=False,export_animations=False,
-                              export_image_format='JPEG',export_jpeg_quality=87)
+                              export_image_format='JPEG',export_jpeg_quality=90)
+    finish_skin(out/(name+'.glb'), name.removesuffix('Motion'))
 
 for name,size in sizes.items():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -57,9 +82,7 @@ for name,size in sizes.items():
             image.scale(*[max(1,round(n*ratio)) for n in image.size])
     moving=[]
     for frame in range(-1,count if arm else 0):
-        scene.frame_set(1)
-        if arm and name in chains:
-            pose(arm,name,2*math.pi*frame/count if frame>=0 else None)
+        sample_stride(scene,sources,name,arm,frame,count)
         o=bake(name,sources,base)
         if frame==-1:
             pts=[Vector(p) for p in o.bound_box]
@@ -76,10 +99,19 @@ for name,size in sizes.items():
             # Ground each stance. Preserve the source’s lateral movement.
             floor=min(v.co.z for v in o.data.vertices)
             o.data.transform(Matrix.Translation((0,0,-floor)))
-        if name in ['Operator','Leaper','Runner','Spitter']:
+        if name=='Spitter':
+            if frame==-1:
+                jaw=[v.index for v in o.data.vertices if v.co.x>1.17 and v.co.z>.42]
+                assert jaw
+            anchor=sum((o.data.vertices[i].co for i in jaw),Vector())/len(jaw)
+        # Keep the posed static mesh at its original detail level for the
+        # model viewer. Only reduce the repeated walking poses.
+        if frame>=0 and name in ['Operator','Leaper','Runner','Spitter']:
             dec=o.modifiers.new('Gameplay','DECIMATE')
             dec.ratio={'Operator':.61,'Leaper':.235,'Runner':.44,'Spitter':.67}[name]
             bpy.ops.object.modifier_apply(modifier=dec.name)
+        if name=='Spitter':
+            throat(o,anchor,frame==-1)
         bpy.context.view_layer.update()
         key=name if frame<0 else f'{name}_Stride{frame:02d}'
         o.name=key
