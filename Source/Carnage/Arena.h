@@ -68,7 +68,14 @@ struct Impact
 {
     Point pos;
     int weapon;
-    bool acid;
+    Kind kind;
+    Point direction;
+    float age = 0;
+};
+struct Shell
+{
+    Point start, velocity;
+    float age = 0;
 };
 struct Trace
 {
@@ -86,6 +93,7 @@ struct Arena
     std::vector<Bolt> acid;
     std::vector<Impact> stains;
     std::vector<Trace> traces;
+    std::vector<Shell> shells;
     float spawnTime = 0;
     explicit Arena(unsigned seed) : weather(seed), rng(seed)
     {
@@ -117,6 +125,13 @@ struct Arena
         if (!damage)
             return;
         const Gun &gun = guns[run.selected];
+        if (run.selected != 4)
+        {
+            if (shells.size() >= 256)
+                shells.erase(shells.begin());
+            auto eject = aim.turn(1.43f + std::sin(float(shells.size()) * .79f) * .41f);
+            shells.push_back({player + aim * 37, eject * 175});
+        }
         for (int i = 0; i < gun.pellets; ++i)
         {
             float offset = gun.pellets == 1
@@ -155,7 +170,7 @@ struct Arena
             {
                 if (stains.size() >= 512)
                     stains.erase(stains.begin());
-                stains.push_back({e.pos, run.selected, e.kind == Kind::Spitter});
+                stains.push_back({e.pos, run.selected, e.kind, aim});
                 run.killed();
             }
         std::erase_if(foes, [](const auto &e) { return e.hp <= 0; });
@@ -165,6 +180,10 @@ struct Arena
     void advance(float dt, Point move, Point facing, bool firing)
     {
         weather.tick(dt);
+        for (auto &stain : stains)
+            stain.age = std::min(5.f, stain.age + dt);
+        for (auto &shell : shells)
+            shell.age = std::min(1.f, shell.age + dt);
         std::erase_if(traces, [dt](Trace &t) { return (t.time -= dt) <= 0; });
         if (run.phase != Phase::Combat)
             return;

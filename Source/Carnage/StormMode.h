@@ -51,6 +51,7 @@ class CARNAGE_API AStormMode : public AGameModeBase
     void ResetRun();
     void BuildYard();
     void DrawWorld();
+    void DrawImpacts();
 };
 
 UCLASS()

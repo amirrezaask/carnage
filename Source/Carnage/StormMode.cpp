@@ -40,6 +40,13 @@ enum EPart
     Carbine,
     Rotary,
     Launcher,
+    Pool,
+    Ichor,
+    FlashMesh,
+    Tracer,
+    ShellCase,
+    Jaw,
+    Foreleg,
     Muscle,
     Bile,
     Blood,
@@ -50,7 +57,8 @@ enum EPart
 constexpr const TCHAR *Names[] = {
     TEXT("Deck"),    TEXT("Turbine"),  TEXT("Drain"),   TEXT("Zone"),   TEXT("WorkLight"), TEXT("DepotCrate"),
     TEXT("Pipe"),    TEXT("Operator"), TEXT("Runner"),  TEXT("Brute"),  TEXT("Spitter"),   TEXT("Leaper"),
-    TEXT("Sidearm"), TEXT("PumpGun"),  TEXT("Carbine"), TEXT("Rotary"), TEXT("Launcher")};
+    TEXT("Sidearm"), TEXT("PumpGun"),  TEXT("Carbine"), TEXT("Rotary"), TEXT("Launcher"),  TEXT("Pool"),
+    TEXT("Ichor"),   TEXT("Muzzle"),   TEXT("Spark"),   TEXT("Case"),   TEXT("Jaw"),       TEXT("Foreleg")};
 static_assert(UE_ARRAY_COUNT(Names) == Muscle);
 const FRotator Angle(-50, 45, 0);
 FVector At(Night::Point P, float Z)
@@ -337,21 +345,7 @@ void AStormMode::DrawWorld()
     }
     for (const auto &B : Field.acid)
         Piece(Bile, At(B.pos, 66), {32, 32, 32});
-    for (const auto &S : Field.stains)
-    {
-        const int Dye = S.acid ? Bile : Blood;
-        const float Size = S.weapon == 4 ? 200 : S.weapon == 1 ? 150 : 96;
-        const FRotator R(0, S.pos.x, 0);
-        Piece(Dye, At(S.pos, 3), {Size, Size * .78, 3}, R);
-        Piece(Muscle, At(S.pos, 11), {63, 37, 19}, R);
-        for (int I = 0; I < 3; ++I)
-            Piece(Dye, At(S.pos + Night::Point{Size * .6f, 0}.turn(S.pos.y + I * 2), 3), {29, 17, 3}, R);
-    }
-    for (const auto &T : Field.traces)
-    {
-        const FVector A = Player + Look.RotateVector({70, 12, 126}), B = At(T.end, 63);
-        Piece(Brass, (A + B) * .5, {(B - A).Size(), 2, 2}, (B - A).Rotation());
-    }
+    DrawImpacts();
     for (int I = Soldier; I < PartCount; ++I)
     {
         auto *M = Meshes[I].Get();
@@ -364,6 +358,78 @@ void AStormMode::DrawWorld()
         }
         else if (!List.IsEmpty())
             M->BatchUpdateInstancesTransforms(0, List, false, true, true);
+    }
+}
+
+void AStormMode::DrawImpacts()
+{
+    auto Piece = [this](int Id, FVector Center, FRotator R, double Scale) {
+        Poses[Id].Emplace(R, Center, FVector(Scale));
+    };
+    for (const auto &C : Field.shells)
+    {
+        float T = FMath::Min(C.age, .73f);
+        float H = FMath::Max(1.f, 141 + 155 * T - 490 * T * T);
+        Piece(ShellCase, At(C.start + C.velocity * T, H), FRotator(90, T * 2200, 0), 1.25);
+    }
+    int32 Index = 0;
+    for (const auto &S : Field.stains)
+    {
+        const int32 Recent = int32(Field.stains.size()) - Index++;
+        const bool Acid = S.kind == Night::Kind::Spitter;
+        const bool Explosive = S.weapon == 4;
+        const bool Scatter = Explosive || S.weapon == 1 || S.weapon == 3;
+        const float Radius = Explosive ? 1.99f : Scatter ? 1.48f : 1.04f;
+        const float Yaw = At(S.direction, 0).Rotation().Yaw;
+        const float T = FMath::Min(S.age, .67f);
+        const float Bloom = FMath::Min(1.f, .23f + S.age * 2.6f);
+        Piece(Acid ? Ichor : Pool, At(S.pos, 1.3f + .032f * (Index % 11)),
+              FRotator(0, Yaw + FMath::Sin(S.pos.x) * 38, 0), Radius * Bloom);
+        if (Recent > 55)
+            continue;
+        if (!Scatter)
+        {
+            // Retain a bounded set of fallen silhouettes on top of older stains.
+            const float Fall = FMath::Min(1.f, S.age * 4.7f);
+            const float Rise = S.kind == Night::Kind::Brute ? 43 : 24;
+            Poses[Runner + int(S.kind)].Emplace(FRotator(0, Yaw + 180, 87 * Fall),
+                                                At(S.pos + S.direction * (50 * Fall), Rise * Fall),
+                                                FVector(1, .51, 1 - .37 * Fall));
+        }
+        else
+        {
+            for (int32 I = 0; I < (Explosive ? 5 : 2); ++I)
+            {
+                const auto D = S.direction.turn(Explosive ? I * 1.25f : .54f - I * 1.1f);
+                const float Height = FMath::Max(12.f, 53 + 180 * T - 490 * T * T);
+                Piece(I % 2 ? Foreleg : Jaw, At(S.pos + D * (T * (115 + 31 * I)), Height),
+                      FRotator(T * 810, Yaw + I * 73, T * 369), .83);
+            }
+        }
+        if (S.age < .42f)
+        {
+            for (int I = 0; I < 9; ++I)
+            {
+                const auto D = S.direction.turn((I - 4) * .43f);
+                float H = FMath::Max(4.f, 54 + (I * 21) * T - 600 * T * T);
+                Piece(Acid ? Bile : Blood, At(S.pos + D * (T * (218 + 28 * I)), H), FRotator::ZeroRotator,
+                      .053 + .006 * I);
+            }
+            if (Explosive)
+                Piece(FlashMesh, At(S.pos, 45), FRotator(65, Yaw, T * 700), FMath::Max(.01f, 4.2f - T * 20));
+        }
+    }
+    const auto Look = At(Field.aim, 0).Rotation();
+    constexpr float Barrel[] = {35, 96, 88, 103, 103};
+    const auto A = At(Field.player, 143) + Look.RotateVector({Barrel[Field.run.selected], 6, 0});
+    if (!Field.traces.empty())
+        Piece(FlashMesh, A, Look, Field.run.selected == 1 ? 1.6 : .83);
+    for (const auto &Tr : Field.traces)
+    {
+        const FVector Delta = At(Tr.end, 65) - A;
+        const FVector Span = Delta.GetSafeNormal() * FMath::Min(Delta.Size(), 192.);
+        const auto Start = A + (Delta - Span) * (1. - Tr.time / .07);
+        Poses[Tracer].Emplace(Delta.Rotation(), Start, FVector(Span.Size() / 56, 1, 1));
     }
 }
 
