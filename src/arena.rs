@@ -294,7 +294,14 @@ impl Arena {
     }
 
     fn advance_enemies(&mut self) {
-        let stragglers = self.run.remaining == 0 && self.foes.len() <= 4;
+        // Once the last pack deploys, prevent an entire group orbiting just
+        // outside the flashlight as the player circles the block.
+        let stragglers = self.run.remaining == 0
+            && (self.foes.len() <= 4
+                || self
+                    .foes
+                    .iter()
+                    .all(|e| (e.pos - self.player).sq() > 9.5 * 9.5));
         let mut ruptured = false;
         for i in 0..self.foes.len() {
             let e = &mut self.foes[i];
@@ -517,9 +524,9 @@ impl Arena {
                 let deployed = wave_size(self.run.wave) - self.run.remaining;
                 let pack = 12 + self.run.wave.min(14) as usize;
                 self.spawn_timer = if deployed.is_multiple_of(pack) {
-                    1.94
+                    2.25
                 } else {
-                    (0.43 / self.run.wave as f32).clamp(0.09, 0.29)
+                    (0.46 / self.run.wave as f32).clamp(0.105, 0.29)
                 };
             }
         }

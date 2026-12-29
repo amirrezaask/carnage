@@ -813,3 +813,19 @@ fn airstrike_rearms_after_exactly_two_and_a_half_minutes() {
     assert!(a.call(Airstrike));
     assert!(!a.call(Airstrike));
 }
+
+#[test]
+fn a_whole_pack_beyond_the_beam_closes_after_the_last_spawn() {
+    let mut a = Arena::new(1);
+    a.run.remaining = 0;
+    a.player = V::ZERO;
+    // An open lane, clear of the cars. Focus this test on pursuit speed.
+    for id in 0..6 {
+        let p = v(13., (id as f32 - 2.5) * 1.15);
+        a.foes.push(Enemy::new(p, Kind::Stalker, 6, id));
+    }
+    for _ in 0..66 {
+        a.frame(DT, Controls::default());
+    }
+    assert!(a.foes.iter().all(|e| e.pos.len() < 11.));
+}
