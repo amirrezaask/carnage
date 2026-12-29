@@ -80,6 +80,60 @@ export function review(ctx){
 }
 
 const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+// Show all three fittings at exactly the same camera angle. Rendering two
+// pages lets the native 1080p review window capture all eight creatures.
+async function armorSheets({renderer,preview},shot){
+  for(const node of document.querySelectorAll('body > :not(#world)'))node.hidden=true
+  const overlay=document.createElement('canvas')
+  overlay.width=1920;overlay.height=1080
+  overlay.style.cssText='position:fixed;inset:0;width:100%;height:100%'
+  document.body.append(overlay)
+  const c=overlay.getContext('2d')
+  c.scale(2,2)
+  const text=(x,y,label,font,color='#f5efd9',align='left')=>{
+    c.font=font;c.fillStyle=color;c.textAlign=align;c.fillText(label,x,y)
+  }
+  const amber='#ffb33f',grey='#b4c3cb'
+  const intro=[1,2,3,4,2,5,6,7]
+  const strikes=['Closes in with the pack','Hits hard at close range','Spits acid','Jumps across your path',
+    'Circles to attack your flank','Fires three barbs at once','Charges in a straight line','Speeds up nearby mutants']
+  for(const page of [0,1]){
+    renderer.setClearColor(0x10151b)
+    renderer.clear()
+    c.clearRect(0,0,960,540)
+    if(!page){
+      c.fillStyle='#090e12';c.fillRect(0,0,960,60)
+      text(32,28,'CARNAGE','24px Impact')
+      text(33,44,'TURBINE YARD   /   FIELD GUIDE','bold 10px Menlo',amber)
+      for(const [i,label] of ['I   BARE','II   PLATED','III   ELITE'].entries()){
+        const x=344+242*i
+        text(x,27,label,'bold 15px Menlo',i?amber:grey,'center')
+        text(x,44,['No armor','Body plate from wave 3','Plate and helmet from wave 7'][i],
+          '13px "DIN Alternate"',grey,'center')
+      }
+    }else{
+      c.fillStyle='#090e12';c.fillRect(0,480,960,60)
+      text(32,515,'C   /   FIELD GUIDE','bold 13px Menlo',amber)
+      text(242,515,'At the title, press C to inspect the models. Use the arrow keys to browse and 1–3 to change armor.',
+        '15px "DIN Alternate"',grey)
+    }
+    for(let i=0;i<4;i++){
+      const k=[0,1,4,2,3,5,6,7][page*4+i],y=(page?0:60)+120*i
+      c.fillStyle='#31404a';c.fillRect(32,y,896,1)
+      text(32,y+35,'WAVE 0'+intro[k],'bold 11px Menlo',amber)
+      text(32,y+66,SPECIES[k].toUpperCase(),'28px Impact')
+      text(32,y+89,strikes[k],'15px "DIN Alternate"',grey)
+      preview.open(k+1)
+      preview.zoom=1.18
+      for(let j=0;j<3;j++){
+        preview.rank=j+1
+        preview.draw(renderer,229+242*j,540-y-117,230,114,0)
+      }
+    }
+    await shot('Fittings'+page)
+  }
+}
+
 async function checkNative(ctx,trial,send){
   const {step,view,sim,canvas,returnHome,inspect}=ctx
   const shot=async(name)=>{
@@ -129,7 +183,7 @@ async function checkNative(ctx,trial,send){
         await shot(SPECIES[i-1]+level)
       }
     }
-    return
+    return armorSheets(view,shot)
   }
   if(trial==='perf'||trial==='stress')return benchmark(ctx,send,trial==='stress')
   step(1/30)
