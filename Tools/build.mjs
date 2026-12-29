@@ -13,14 +13,14 @@ const copy=(from,to)=>copyFile(from,destination+'/'+to,constants.COPYFILE_FICLON
 const read=p=>readFile(p,'utf8')
 await mkdir(destination+'/art',{recursive:true})
 await mkdir(destination+'/audio',{recursive:true})
-const files=glbs.map(n=>'Intermediate/Exchange/'+n+'.glb')
+const files=glbs.map(n=>n==='Street'?'Art/Street.glb':'Intermediate/Exchange/'+n+'.glb')
 const modified=async file=>(await stat(file).catch(()=>null))?.mtimeMs??0
 const sources=['cast.py','pose.py','armor.py','venom.py','impacts.py','model.py','props.py','model.sh'].map(p=>'Tools/'+p)
 for(const name of await readdir('Art',{recursive:true})){
-  if(/\.(glb|png|jpg|exr)$/.test(name))sources.push('Art/'+name)
+  if(name!=='Street.glb'&&/\.(glb|png|jpg|exr)$/.test(name))sources.push('Art/'+name)
 }
 const latest=Math.max(...await Promise.all(sources.map(modified)))
-if(Math.min(...await Promise.all(files.map(modified)))<latest){
+if(Math.min(...await Promise.all(files.filter(p=>p.startsWith('Intermediate/')).map(modified)))<latest){
   run('python3','Tools/guard.py','bash','Tools/model.sh')
 }
 run('python3','Tools/check_art.py')

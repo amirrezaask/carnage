@@ -6,12 +6,13 @@ from math import isfinite
 project=Path(__file__).resolve().parents[1]
 folder=project/'Intermediate'/'Exchange'
 characters=['Operator','Brute','Runner','Spitter','Leaper','Stalker','Stinger','Ravager','Bellower']
-static=characters+'Plate Mask Sidearm PumpGun Carbine Rotary Launcher Remains Muzzle Case Deck Drain Zone Pipe WorkLight DepotCrate Turbine'.split()
+static=characters+'Plate Mask Sidearm PumpGun Carbine Rotary Launcher Remains Muzzle Case Deck Drain Street'.split()
 targets=static+[name+'Motion' for name in characters]
-assert {file.stem for file in folder.glob('*.glb')}>=set(targets)
+assert {file.stem for file in folder.glob('*.glb')}>=set(targets)-{'Street'}
 skins={}
 for name in targets:
-    with (folder/(name+'.glb')).open('rb') as file:
+    source=project/'Art' if name=='Street' else folder
+    with (source/(name+'.glb')).open('rb') as file:
         sig,version,length,section,tag=struct.unpack('<4sIII4s',file.read(20))
         assert (sig,version,tag)==(b'glTF',2,b'JSON')
         doc=json.loads(file.read(section))
@@ -55,6 +56,12 @@ for name in targets:
             if mesh['name'].startswith('Viscera'):continue
             assert all('TEXCOORD_0' in p['attributes'] for p in mesh['primitives'])
             assert sum(doc['accessors'][p['indices']]['count']//3 for p in mesh['primitives'])<1400
+    elif name=='Street':
+        assert {m['name'] for m in doc['meshes']}==set(
+            'Asphalt Sedan Wagon Tenement Rubble Hydrant Bin Signal Lantern Gunship'.split())
+        assert all(not set(n).intersection(['translation','rotation','scale','matrix']) for n in doc['nodes'])
+        road=next(m for m in doc['materials'] if m['name']=='Mercer')
+        assert 'normalTexture' in road and 'metallicRoughnessTexture' in road['pbrMetallicRoughness']
     else:assert len(doc['meshes'])==1,name
     for mesh in doc['meshes']:
         for primitive in mesh['primitives']:
