@@ -198,11 +198,15 @@ async function boot(){
   }
   addEventListener('keydown',keydown)
   addEventListener('keyup',e=>keys.delete(e.code))
-  addEventListener('blur',()=>{clearInput();pause(true)})
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){clearInput();pause(true);audio.ctx?.suspend()}
-    else audio.ctx?.resume().catch(()=>{})
-  })
+  // Only the native capture harness drives a fixed timeline without a player.
+  // Interactive games must still pause as soon as the window loses focus.
+  if(!__REVIEW__||!window.webkit?.messageHandlers?.check){
+    addEventListener('blur',()=>{clearInput();pause(true)})
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){clearInput();pause(true);audio.ctx?.suspend()}
+      else audio.ctx?.resume().catch(()=>{})
+    })
+  }
   addEventListener('pointerdown',()=>audio.start(),{capture:true})
   const point=e=>{mouseX=e.clientX;mouseY=e.clientY;lastStickAim=null}
   canvas.addEventListener('pointerdown',e=>{

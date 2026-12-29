@@ -9,6 +9,7 @@ final class Review: NSObject, WKScriptMessageHandlerWithReply {
     let mode = CommandLine.arguments.dropFirst().first ?? "stills"
     private let output = URL(fileURLWithPath: CommandLine.arguments.dropFirst(2).first ?? "dist/checks",
                              isDirectory: true)
+    private var lastFrame: Data?
 
     override init() {
         super.init()
@@ -46,12 +47,18 @@ final class Review: NSObject, WKScriptMessageHandlerWithReply {
         else { replyHandler(nil, "Unknown request"); return }
         let jpeg = item["format"] == "jpg"
         let file = output.appendingPathComponent(name).appendingPathExtension(jpeg ? "jpg" : "png")
-        view.takeSnapshot(with: nil) { image, error in
+        let config = WKSnapshotConfiguration()
+        config.afterScreenUpdates = true
+        view.takeSnapshot(with: config) { image, error in
             guard let image, let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
                   let data = NSBitmapImageRep(cgImage: cg).representation(using: jpeg ? .jpeg : .png,
                           properties: [.compressionFactor: 0.95]) else {
                 replyHandler(nil, error?.localizedDescription ?? "Snapshot failed")
                 return
+            }
+            if jpeg {
+                if data == self.lastFrame { replyHandler(nil, "Repeated video frame at \(name)"); return }
+                self.lastFrame = data
             }
             do { try data.write(to: file); replyHandler(true, nil) }
             catch { replyHandler(nil, error.localizedDescription) }

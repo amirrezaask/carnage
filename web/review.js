@@ -141,8 +141,8 @@ async function armorSheets({renderer,preview},shot,arrivals=false){
 async function checkNative(ctx,trial,send){
   const {step,view,sim,canvas,returnHome,inspect}=ctx
   const shot=async(name)=>{
-    await frame()
-    await frame()
+    // takeSnapshot waits for the current drawing update. A background
+    // window may never deliver a requestAnimationFrame callback.
     await send({shot:name})
     await send({log:name+'   '+view.cast.visibleCount+' active on screen, '+view.cast.gore.visible+' recent, '+view.cast.gore.layer.total+' settled, '+view.cast.street.stains.count+' floor marks'})
   }
@@ -322,6 +322,7 @@ async function benchmark({sim,view,step},send,remains){
   const stats=[],warm=30
   let previous=0
   for(let i=0;i<180+warm;i++){
+    if(document.hidden)throw Error('Keep the benchmark window visible for timing')
     await frame()
     const now=performance.now()
     if(i===warm)sim.action(102)
@@ -378,7 +379,6 @@ async function record({view,sim,audio,step},send,video){
     const input=demonstration(sim,i)
     if(video){
       step(1/fps,input)
-      await frame()
       await send({shot:'frame'+String(i).padStart(4,'0'),format:'jpg'})
     }else{
       sim.tick(1/fps,...input)
