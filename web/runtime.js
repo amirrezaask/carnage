@@ -8,7 +8,7 @@ export const CAST = ['Operator', ...SPECIES, ...GUNS]
 export const MODELS = ['Deck','Turbine','Drain','Zone','Pipe','WorkLight','DepotCrate','Muzzle','Case','Remains',
   'Plate','Mask',...CAST,...['Operator',...SPECIES].map(n=>n+'Motion')]
 export const WEAPONS = ['Pistol','Pump shotgun','Assault rifle','Minigun','Rocket launcher']
-export const AUDIO = ['pistol','scatter','rifle','rotary','launch','lock','hit','spin','coast','thump','snarl','storm','pulse'].map(n=>n+'.wav').concat('metal.mp3')
+export const AUDIO = ['pistol','scatter','rifle','rotary','launch','lock','hit','spin','coast','thump','snarl','storm','pulse','flight','shock'].map(n=>n+'.wav').concat('metal.mp3')
 
 // The view lives until the next call to the WebAssembly module. Only one
 // crossing is needed per frame, even when the arena is full.
