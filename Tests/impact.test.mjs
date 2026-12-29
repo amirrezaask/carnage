@@ -71,6 +71,20 @@ test('old bodies, severed pieces, armor and footprints survive a long run off ca
   assert.ok(gore.tracks.every(v=>v===0))
 })
 
+test('sliding pieces and broken armor stay visible when the impact leaves the view',()=>{
+  const {gore}=scene()
+  gore.armor(0,0,0,0,1,3)
+  gore.impact(0,0,0,0,4,0,true,false,5)
+  for(const b of gore.husks){
+    for(const p of b.parts??[b]){
+      const travel=b.parts?1.36:1.23
+      assert.ok(b.padding>=travel*Math.max(Math.abs(p.dx+p.dy),Math.abs(p.dx-p.dy)))
+    }
+  }
+  gore.draw(2,(x,y,pad=0)=>pad>0)
+  assert.equal(gore.visible,3)
+})
+
 test('rockets split all species and walking through blood leaves a short trail',()=>{
   const {gore}=scene()
   const prints=[]

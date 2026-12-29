@@ -3,13 +3,13 @@
 import {ACTOR_SIZE,COMBAT,DEPLOY,EQUIP,AUDIO,CAST,SPECIES} from './runtime.js'
 import {rand} from './art.js'
 
-export function playFrame(s){
+export function playFrame(s,rangeSquared=150){
   let nearest=Infinity,nx=0,ny=0
   for(let j=s.actorsAt;j<s.boltsAt;j+=ACTOR_SIZE){
     const x=s.raw[j]-s.x,y=s.raw[j+1]-s.y
     if(x*x+y*y<nearest){nearest=x*x+y*y;nx=x;ny=y}
   }
-  return [Math.cos(s.time*.27)*17-s.x,Math.sin(s.time*.27)*17-s.y,nx,ny,nearest<150]
+  return [Math.cos(s.time*.27)*17-s.x,Math.sin(s.time*.27)*17-s.y,nx,ny,nearest<rangeSquared]
 }
 
 export function clearWave({state:s,tick},onFrame){
@@ -72,7 +72,7 @@ export function review(ctx){
     step(1/30,[0,0,1,0,true])
     return true
   }else if(['impact','after','rocket','shotgun'].includes(trial)){
-    const [gun,frames]={impact:[3,62],after:[3,145],rocket:[4,54],shotgun:[1,87]}[trial]
+    const [gun,frames]={impact:[3,45],after:[3,102],rocket:[4,54],shotgun:[1,58]}[trial]
     battle(ctx,gun,frames)
     return true
   }
@@ -88,7 +88,7 @@ async function checkNative(ctx,trial,send){
     await send({shot:name})
     await send({log:name+'   '+view.cast.visibleCount+' active on screen, '+view.cast.gore.visible+' recent, '+view.cast.gore.layer.total+' settled, '+view.cast.yard.stains.count+' floor marks'})
   }
-  await send({log:'Ready '+canvas.width+' × '+canvas.height+' / '+trial})
+  await send({log:'Ready '+canvas.width+' × '+canvas.height+' / '+trial+' in '+Math.round(performance.now())+'ms'})
   if(trial==='clip'||trial==='mix')return record(ctx,send,trial==='clip')
   if(trial==='persistence'){
     sim.action(DEPLOY,1803)
@@ -144,7 +144,7 @@ async function checkNative(ctx,trial,send){
     await shot('tracer'+level)
   }
   if(trial==='beams')return
-  for(const [name,weapon,frames] of [['combat',3,62],['aftermath',3,145],['shotgun',1,87],['rocket',4,54]]){
+  for(const [name,weapon,frames] of [['combat',3,45],['aftermath',3,102],['shotgun',1,58],['rocket',4,54]]){
     returnHome()
     battle(ctx,weapon,frames)
     await shot(name)

@@ -11,6 +11,8 @@ const white=new T.Color(1,1,1),burn=new T.Color(2.2,.39,.27),enraged=new T.Color
 const plane=new T.PlaneGeometry(1,1), ball=new T.IcosahedronGeometry(1,1)
 const flat=(x,y,h,r,a,b=a)=>pose(x,y,h,r,a,b,1,0,-pi/2)
 const offsets=[.23,.42,.37,.44,.37]
+const armorHeight=[.76,1.85,.64,.87,1.2,.46,.74,2.1]
+const shadowRadius=[1.45,2.2,1.48,1.56,1.59,1.72,1.95,1.85]
 const solid=(geo,props)=>new T.Mesh(geo,new T.MeshBasicMaterial(props))
 export class Cast {
   constructor(scene,art,yard,layer){
@@ -21,8 +23,13 @@ export class Cast {
       this.groups.push(b)
       return b
     }
-    this.walk=SPECIES.map(k=>art[k+'Motion'].map(m=>batch(m,320,true)))
-    this.stand=SPECIES.map(k=>batch(art[k],320,true))
+    const colored=(source,n,shadows=false)=>{
+      const b=batch(source,n,shadows)
+      for(const m of b.parts)m.setColorAt(0,white)
+      return b
+    }
+    this.walk=SPECIES.map(k=>art[k+'Motion'].map(m=>colored(m,320,true)))
+    this.stand=SPECIES.map(k=>colored(art[k],320,true))
     this.armor=new Armor(art,batch)
 
     this.hero=[art.Operator,...art.OperatorMotion].map(m=>{
@@ -35,7 +42,7 @@ export class Cast {
     })
     this.muzzle=batch(art.Muzzle,2)
     this.shells=batch(art.Case,180)
-    this.gore=new Gore((source,n)=>batch(typeof source==='string'?art[source]:source,n),yard.stains,layer)
+    this.gore=new Gore((source,n)=>colored(typeof source==='string'?art[source]:source,n),yard.stains,layer)
     this.shadow=batch(solid(plane,{map:yard.glow,color:0x030308,transparent:true,opacity:.93,depthWrite:false}),2750)
     this.ammo=batch(new T.Mesh(ball,new T.MeshStandardMaterial({
       color:0x9aca31,emissive:0x58730c,emissiveIntensity:.75,roughness:.17
@@ -90,7 +97,7 @@ export class Cast {
       else if(what===6){
         // The payload is a bit mask here. A single blast can throw both pieces.
         this.gore.armor(x,y,t,yaw,kind,gun)
-        this.chips.push({x,y,t,height:[.76,1.85,.64,.87,1.2,.46,.74,2.1][kind],yaw,broken:gun>0})
+        this.chips.push({x,y,t,height:armorHeight[kind],yaw,broken:gun>0})
         if(!metal){audio.play('lock',gun?.56:.19,gun?1.31:1.76);metal=true}
       }else if(what===7){
         this.howls.push({x,y,t});audio.play('snarl',.68,.7)
@@ -101,7 +108,8 @@ export class Cast {
     this.read(s,audio)
     this.kick*=Math.exp(-dt*21)
     const t=s.time,f=s.raw
-    const inSight=(x,y)=>Math.abs(x-s.x-y+s.y)<width*.7072+3.5 && Math.abs(x-s.x+y-s.y)<height*.97+5.4
+    const inSight=(x,y,pad=0)=>Math.abs(x-s.x-y+s.y)<width*.7072+3.5+pad &&
+      Math.abs(x-s.x+y-s.y)<height*.97+5.4+pad
     const face=Math.atan2(s.ay,s.ax)
     for(const obj of this.hero)obj.visible=false
     for(const obj of this.arm)obj.visible=false
@@ -135,7 +143,7 @@ export class Cast {
       const transform=pose(x,y,jump,a,scale,h,scale,-hurt*.87-(tell>0&&k===6?.12:0))
       body.add(transform,hurt>.06?burn:frenzy>0?enraged:white)
       this.armor.add(k,frame,rank,transform)
-      const r=[1.45,2.2,1.48,1.56,1.59,1.72,1.95,1.85][k]
+      const r=shadowRadius[k]
       this.shadow.add(flat(x,y,.017,a,r*1.5-jump*.6,r-jump*.36))
       if(tell>0&&k===3){
         const tx=x+f[j+2]*2.05,ty=y+f[j+3]*2.05

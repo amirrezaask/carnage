@@ -9,6 +9,7 @@ characters=['Operator','Brute','Runner','Spitter','Leaper','Stalker','Stinger','
 static=characters+'Plate Mask Sidearm PumpGun Carbine Rotary Launcher Remains Muzzle Case Deck Drain Zone Pipe WorkLight DepotCrate Turbine'.split()
 targets=static+[name+'Motion' for name in characters]
 assert {file.stem for file in folder.glob('*.glb')}>=set(targets)
+skins={}
 for name in targets:
     with (folder/(name+'.glb')).open('rb') as file:
         sig,version,length,section,tag=struct.unpack('<4sIII4s',file.read(20))
@@ -17,22 +18,28 @@ for name in targets:
         file.seek(0,2)
         assert file.tell()==length
     assert all('uri' not in image for image in doc.get('images',[])),name
+    if name in characters:
+        skins[name]={m['name'] for m in doc['materials']}
     if name.removesuffix('Motion') in characters[1:]:
         for node in doc['nodes']:
             mounts=node.get('extras',{}).get('mounts',[])
             assert len(mounts)==9 and all(isfinite(x) and abs(x)<4 for x in mounts),node['name']
             assert sum((a-b)**2 for a,b in zip(mounts[:3],mounts[6:]))>.04,node['name']
-        assert any('baseColorTexture' in mat.get('pbrMetallicRoughness',{}) for mat in doc['materials']),name
+        if not name.endswith('Motion'):
+            assert any('baseColorTexture' in mat.get('pbrMetallicRoughness',{}) for mat in doc['materials']),name
     if name in ('Plate','Mask'):
         assert any('emissiveTexture' in m for m in doc['materials']),name
         assert sum(doc['accessors'][p['indices']]['count']//3 for p in doc['meshes'][0]['primitives'])<4100
-    if name.startswith('Spitter'):
+    if name=='Spitter':
         venom=next(m for m in doc['materials'] if m['name']=='Venom')
         assert 'emissiveTexture' in venom
     if name in ('Operator','Leaper','Runner','Spitter'):
         tris=sum(doc['accessors'][p['indices']]['count']//3 for p in doc['meshes'][0]['primitives'])
         assert tris >= {'Operator':60000,'Leaper':41000,'Runner':22000,'Spitter':14500}[name],name
     if name.endswith('Motion'):
+        assert {m['name'] for m in doc['materials']}==skins[name[:-6]],name
+        assert not doc.get('images'),name
+        assert all('TEXCOORD_0' in p['attributes'] for m in doc['meshes'] for p in m['primitives']),name
         names={mesh['name'] for mesh in doc['meshes']}
         expected={f'{name[:-6]}_Stride{i:02}' for i in range(12)}
         if name!='OperatorMotion':

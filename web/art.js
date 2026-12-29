@@ -70,6 +70,19 @@ export async function loadArt(progress) {
     }
   }
   await Promise.all([load(),load(),load()])
+  // Walking poses and stationary models have identical UVs. Load and upload
+  // just one copy of each PBR map across the full set of poses and debris.
+  for(const name of ['Operator',...SPECIES]){
+    const skin=new Map(meshes(art[name]).map(m=>[m.material.name,m.material]))
+    const poses=art[name+'Motion']
+    for(const obj of name==='Operator'?poses:[...poses,art[name+'Fallen']]){
+      for(const m of meshes(obj)){
+        const material=skin.get(m.material.name)
+        if(!material)throw Error('Missing '+name+' skin '+m.material.name)
+        m.material=material
+      }
+    }
+  }
   for(const name of SPECIES){
     const skin=new Map(meshes(art[name]).map(m=>['Reuse_'+name+'_'+m.material.name,m.material]))
     for(let i=0;i<3;i++){

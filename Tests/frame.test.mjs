@@ -8,6 +8,7 @@ test('browser memory view, events and commands',async()=>{
   const {state:s,action,tick}=await createSimulation(wasm)
   assert.equal(s.phase,TITLE)
   assert.equal(s.count,32)
+  assert.equal(new Set(Array.from({length:s.count},(_,i)=>s.raw[s.actorsAt+ACTOR_SIZE*i+4])).size,SPECIES.length)
   assert.equal(s.guns[1].price,180)
   assert.equal(action(DEPLOY,9841),true)
   tick(0.05,1,1,0,1)

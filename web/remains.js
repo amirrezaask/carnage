@@ -103,6 +103,7 @@ export class RemainsLayer {
     this.kit=remains((key,capacity)=>{
       const batch=new Batch(this.scene,art[key],capacity,false)
       for(const m of batch.parts){
+        m.setColorAt(0,new T.Color(1,1,1))
         if(!materials.has(m.material))materials.set(m.material,capture(m.material))
         m.material=materials.get(m.material)
       }

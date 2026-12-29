@@ -8,7 +8,7 @@ scene=bpy.context.scene
 root=Path(__file__).resolve().parents[1]
 parts={}
 for path in sorted((root/'Intermediate'/'Exchange').glob('*.glb')):
-    if path.stem.endswith('Motion'): continue
+    if path.stem.endswith('Motion') or path.stem in ('Remains','Plate','Mask'): continue
     bpy.ops.import_scene.gltf(filepath=str(path))
     objects=[o for o in bpy.context.selected_objects if o.type=='MESH']
     assert len(objects)==1
@@ -59,8 +59,10 @@ for i in range(120):
     t=random.uniform(6.7,14.4)
     x,y=math.cos(a)*t,math.sin(a)*t
     if max(x,y)>9.86 or abs(x+y)>15.8 or (x<-4 and y<-1):continue
-    name=random.choices(['Runner','Brute','Spitter','Leaper'],[.62,.12,.12,.14])[0]
-    r={'Runner':.66,'Brute':1.04,'Spitter':1,'Leaper':1}[name]
+    name=random.choices(['Runner','Brute','Spitter','Leaper','Stalker','Stinger','Ravager','Bellower'],
+                        [.37,.11,.08,.08,.12,.08,.09,.07])[0]
+    r={'Runner':.66,'Brute':1.04,'Spitter':1,'Leaper':1,
+       'Stalker':.82,'Stinger':1.12,'Ravager':1.3,'Bellower':1.16}[name]
     if any((u-x)**2+(v-y)**2<(rr+r)**2 for u,v,rr in used):continue
     used.append((x,y,r))
     place(name,(x,y,.04),a+math.pi+random.uniform(-.17,.17),0,random.uniform(.91,1.09))

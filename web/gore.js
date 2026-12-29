@@ -124,7 +124,11 @@ export class Gore {
     if(broken)for(let i=0;i<3;i++)parts.push(toss(random,w,i))
     const spills=gun===4?3:heavy?2:1
     for(let i=0;i<spills;i++)parts.push(toss(random,w,i+3))
-    const remains={x,y,t,yaw,kind,seed,side,slide,skew,broken,gun,force,acid,parts}
+    // A kill outside the view can throw pieces across the edge of the screen.
+    // Include their flight and final slide in both camera diagonals.
+    let padding=slide*Math.SQRT2
+    for(const p of parts)padding=Math.max(padding,1.36*(Math.abs(p.dx)+Math.abs(p.dy)))
+    const remains={x,y,t,yaw,kind,seed,side,slide,skew,broken,gun,force,acid,parts,padding}
     this.husks.push(remains)
     // Keep footprints working on old pools after all geometry has settled.
     const gx=Math.floor(x*4+128),gy=Math.floor(y*4+128)
@@ -176,7 +180,7 @@ export class Gore {
       // Shells are independent of their owner once the fasteners give way.
       const a=yaw+(i?1:-1)*(.6+random()*1.14)
       const reach=.68+random()*1.5
-      this.husks.push({x,y,t,kind,metal:i,yaw:a,dx:Math.cos(a)*reach,dy:Math.sin(a)*reach,
+      this.husks.push({x,y,t,kind,metal:i,yaw:a,padding:1.23*reach*Math.SQRT2,dx:Math.cos(a)*reach,dy:Math.sin(a)*reach,
         spin:random()>.5?tau:-tau,tilt:random()*.9-.45})
     }
   }
@@ -225,9 +229,10 @@ export class Gore {
     this.visible=0
     for(const b of this.husks){
       const age=Math.max(0,t-b.t)
-      const visible=inSight(b.x,b.y)
-      if(visible)this.visible++
-      if(visible||age<1.14)this.land(b,age,this.live,shadow)
+      const visible=inSight(b.x,b.y,b.padding)
+      if(!visible)continue
+      this.visible++
+      this.land(b,age,this.live,shadow)
     }
     for(const w of this.hits){
       const {x,y,yaw,acid,killed,seed,force}=w

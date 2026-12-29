@@ -98,30 +98,30 @@ impl Arena {
         for (x, y, k) in [
             (-13., 0.3, Brute),
             (-10.8, 1.1, Spitter),
-            (-9.1, 2.4, Runner),
+            (-9.1, 2.4, Stalker),
             (-11., 3.8, Runner),
             (-8.4, 5.6, Brute),
-            (-6.3, 4.7, Runner),
+            (-6.3, 4.7, Stinger),
             (-5.3, 6.6, Runner),
             (-4.3, 8.2, Leaper),
             (-3.1, 6.0, Spitter),
             (-2.2, 8.9, Spitter),
-            (-0.2, 8.6, Runner),
+            (-0.2, 8.25, Ravager),
             (1.6, 7.4, Runner),
-            (3.4, 7.7, Brute),
+            (3.4, 7.7, Bellower),
             (5.5, 6.4, Runner),
-            (7.7, 6.3, Runner),
+            (7.7, 6.3, Stalker),
             (9., 4.7, Spitter),
             (11.4, 3.8, Leaper),
             (13.7, 1.6, Brute),
-            (12., 0.4, Runner),
+            (12., 0.4, Ravager),
             (14.6, -1.7, Runner),
             (11., -2.2, Spitter),
-            (9.9, -4.2, Runner),
+            (9.65, -4.3, Stinger),
             (12.3, -4.5, Runner),
             (13.7, -6.8, Runner),
             (8.5, -7.2, Brute),
-            (6.1, -7.8, Runner),
+            (6.1, -7.8, Stalker),
             (4.1, -6.6, Leaper),
             (2.4, -8.6, Runner),
             (-14.4, -2., Runner),
@@ -129,18 +129,20 @@ impl Arena {
             (-7., 7.3, Runner),
             (10.1, -8.9, Runner),
         ] {
-            a.add(HOME + screen_space(x, y), k);
+            let rank = match k {
+                Brute if y > 4. => Rank::Elite,
+                Ravager if y < 5. => Rank::Elite,
+                Stalker if x < 0. => Rank::Plated,
+                Brute if y < -5. => Rank::Plated,
+                Runner if x > 4. && x < 6. => Rank::Plated,
+                _ => Rank::Bare,
+            };
+            a.add(HOME + screen_space(x, y), k, rank);
         }
         a
     }
 
-    fn add(&mut self, pos: V, kind: Kind) {
-        let slot = wave_size(self.run.wave).saturating_sub(self.run.remaining);
-        let rank = if self.run.wave >= 3 {
-            Rank::choose(self.run.wave, slot, self.dice.roll(100))
-        } else {
-            Rank::Bare
-        };
+    fn add(&mut self, pos: V, kind: Kind, rank: Rank) {
         let mut e = Enemy::new(pos, kind, self.run.wave, self.next_id).armored(rank);
         e.facing = (self.player - pos).unit();
         e.stride = self.dice.range(0., 1.);
@@ -166,9 +168,18 @@ impl Arena {
         } else if (p - self.player).sq() < 14. * 14. {
             p = p * -1.;
         }
-        let kind = Kind::pick(self.run.wave, slot, self.dice.roll(100));
-        self.add(p, kind);
+        self.add_wave_enemy(p, slot);
         self.run.remaining -= 1;
+    }
+
+    fn add_wave_enemy(&mut self, p: V, slot: usize) {
+        let kind = Kind::pick(self.run.wave, slot, self.dice.roll(100));
+        let rank = if self.run.wave >= 3 {
+            Rank::choose(self.run.wave, slot, self.dice.roll(100))
+        } else {
+            Rank::Bare
+        };
+        self.add(p, kind, rank);
     }
 
     pub fn depart(&mut self) -> bool {
@@ -456,9 +467,7 @@ impl Arena {
             {
                 continue;
             }
-            let k = Kind::pick(wave, a.foes.len(), a.dice.roll(100));
-            a.run.remaining = wave_size(wave).saturating_sub(a.foes.len());
-            a.add(p, k);
+            a.add_wave_enemy(p, a.foes.len());
         }
         a.run.remaining = wave_size(wave).saturating_sub(a.foes.len());
         a

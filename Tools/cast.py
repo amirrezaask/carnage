@@ -86,10 +86,11 @@ def export(name,objects):
     bpy.ops.object.select_all(action='DESELECT')
     for obj in objects:obj.select_set(True)
     bpy.context.view_layer.objects.active=objects[0]
+    motion=name.endswith('Motion')
     bpy.ops.export_scene.gltf(filepath=str(out/(name+'.glb')),export_format='GLB',use_selection=True,
                               export_cameras=False,export_lights=False,export_animations=False,export_extras=True,
-                              export_image_format='JPEG',export_jpeg_quality=90)
-    finish_skin(out/(name+'.glb'), name.removesuffix('Motion'))
+                              export_image_format='NONE' if motion else 'JPEG',export_jpeg_quality=90)
+    if not motion:finish_skin(out/(name+'.glb'), name)
 
 for name,size in sizes.items():
     bpy.ops.wm.read_factory_settings(use_empty=True)

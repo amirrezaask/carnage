@@ -2,7 +2,7 @@
 
 The in-game remains use cut sections of each credited creature, with new internal geometry and material changes by the Carnage project.
 
-These assets are licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The original GLB files are from the [Objaverse 1.0 collection by Allen Institute for AI](https://huggingface.co/datasets/allenai/objaverse), [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). Individual works retain their own licenses. Carnage adapts scale, orientation, materials and poses. Moving meshes use reduced geometry. The brute and spitter sample the artists’ walking animations. The spitter has an added glowing throat. The other stride cycles use custom joint motion on the original rigs.
+These assets are licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The original GLB files are from the [Objaverse 1.0 collection by Allen Institute for AI](https://huggingface.co/datasets/allenai/objaverse), [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). Individual works retain their own licenses. Carnage adapts scale, orientation, materials and poses. Moving meshes use reduced geometry. The Brute, Spitter, Stinger and Ravager sample the artists’ walking animations. The Spitter has an added glowing throat. The other stride cycles use custom joint motion on the original rigs.
 
 - **Operator** — [FSB Operator](https://sketchfab.com/models/43a561e941704eefb1ab0614be4f0049) by SpatialNeglect
   - [AKS-74u](https://skfb.ly/6RpVZ) by N-GONE. Clothing contributions by ErhanMatur, Bzovius, SrGeneroso, shedmon, Albin and Mayess.

@@ -72,7 +72,8 @@ export async function makeView(canvas,progress) {
   const art=await loadArt(progress)
   prepareArmor(art)
   const yard=buildYard(scene,art,renderer)
-  const cast=new Cast(scene,art,yard,new RemainsLayer(scene,renderer,art))
+  const layer=new RemainsLayer(scene,renderer,art)
+  const cast=new Cast(scene,art,yard,layer)
   const preview=new Showcase(art,scene.environment)
   const view={width:31.5,height:18,zoom:31.5,target:21.5,preview,renderer,cast,lightning:true}
   let w=1,h=1
@@ -84,6 +85,8 @@ export async function makeView(canvas,progress) {
   }
   size()
   new ResizeObserver(size).observe(canvas)
+  // Avoid compiling walk, armor and impact variants during the first shot.
+  await Promise.all([renderer.compileAsync(scene,camera),renderer.compileAsync(layer.scene,layer.camera)])
   view.draw=(s,dt,audio,index,slot,spin)=>{
     const narrow=w<760&&!(h<=520&&w>h)
     renderer.setViewport(0,0,w,h)

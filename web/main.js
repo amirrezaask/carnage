@@ -40,9 +40,10 @@ async function boot(){
     })
   ])
   const {state:s,tick,action}=sim
-  const prefs=loadProgress(),audio=new Sound()
+  const prefs=__REVIEW__?{}:loadProgress(),audio=new Sound()
   audio.music=prefs.music??true;audio.effects=prefs.effects??true;view.lightning=prefs.light??true
   function save(){
+    if(__REVIEW__)return
     try{localStorage.setItem('carnage-2',JSON.stringify(prefs))}catch{}
   }
   let screen='loading',paused=false,guide=-1,slot=1,spin=0,spinOn=true
