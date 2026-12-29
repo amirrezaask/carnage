@@ -1,5 +1,6 @@
 use crate::math::{Dice, V, v};
 use crate::run::{GUNS, Phase, RIFLE, ROCKET, Run, SHOTGUN, wave_size};
+use crate::street::Street;
 use crate::threat::Attack;
 pub use crate::threat::{Enemy, Kind, Rank};
 use crate::weather::Weather;
@@ -58,6 +59,7 @@ pub struct Arena {
     pub foes: Vec<Enemy>,
     pub bolts: Vec<Projectile>,
     pub events: Vec<Effect>,
+    street: Street,
     dice: Dice,
     spawn_timer: f32,
     next_id: u32,
@@ -82,6 +84,7 @@ impl Arena {
             foes: Vec::with_capacity(LIMIT),
             bolts: Vec::with_capacity(80),
             events: Vec::with_capacity(80),
+            street: Street::new(),
             dice: Dice::new(seed),
             spawn_timer: 0.,
             next_id: 1,
@@ -146,6 +149,7 @@ impl Arena {
 
     fn add(&mut self, pos: V, kind: Kind, rank: Rank) {
         let mut e = Enemy::new(pos, kind, self.run.wave, self.next_id).armored(rank);
+        e.pos = self.street.slide(pos, e.radius());
         e.facing = (self.player - pos).unit();
         e.stride = self.dice.range(0., 1.);
         e.attack = self.dice.range(0., 0.28);
@@ -281,7 +285,11 @@ impl Arena {
         let stragglers = self.run.remaining == 0 && self.foes.len() <= 4;
         for i in 0..self.foes.len() {
             let e = &mut self.foes[i];
+            let from = e.pos;
             let attack = e.advance(self.player, stragglers);
+            if e.rush <= 0. && e.pos != from {
+                e.pos = self.street.chase(from, e.pos, self.player, e.radius());
+            }
             if (self.player - e.pos).sq() < (e.radius() + 0.36).powi(2) && self.run.hit(e.contact())
             {
                 self.events.push(Effect::Hit(e.pos));
@@ -333,6 +341,9 @@ impl Arena {
                 a.pos = (a.pos + push).limit(EDGE);
                 b.pos = (b.pos - push).limit(EDGE);
             }
+        }
+        for e in &mut self.foes {
+            e.pos = self.street.slide(e.pos, e.radius());
         }
     }
 
@@ -394,7 +405,8 @@ impl Arena {
         }
         self.run.advance(DT);
         let before = self.player;
-        self.player = (self.player + c.movement.unit() * (5.6 * DT)).limit(EDGE - 0.8);
+        let next = (self.player + c.movement.unit() * (5.6 * DT)).limit(EDGE - 0.8);
+        self.player = self.street.slide(next, 0.36);
         let delta = self.player - before;
         if c.aim.sq() > 1e-5 {
             self.aim = c.aim.unit();
@@ -463,6 +475,9 @@ impl Arena {
                 continue;
             }
             let p = HOME + gap;
+            if (a.street.slide(p, 0.76) - p).sq() > 0.0001 {
+                continue;
+            }
             if a.foes
                 .iter()
                 .any(|e| (e.pos - p).sq() < if count > 100 { 0.61 } else { 1.54 })

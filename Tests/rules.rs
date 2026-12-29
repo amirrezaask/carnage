@@ -511,3 +511,25 @@ fn armor_and_species_enter_on_schedule_and_stragglers_close_the_gap() {
     }
     assert!(a.foes[0].pos.x < 11.);
 }
+
+#[test]
+fn the_last_flanker_closes_on_a_circling_player() {
+    let mut a = Arena::new(900);
+    a.run.remaining = 0;
+    a.player = v(17., 0.);
+    a.foes.push(Enemy::new(v(12., -12.), Kind::Stalker, 2, 1));
+    for _ in 0..1200 {
+        let target = V::X.turn(a.time * 0.27) * 17.;
+        a.frame(
+            DT,
+            Controls {
+                movement: target - a.player,
+                ..Default::default()
+            },
+        );
+        if (a.foes[0].pos - a.player).sq() < 9.5 * 9.5 {
+            return;
+        }
+    }
+    panic!("Flanker never closed to flashlight range");
+}

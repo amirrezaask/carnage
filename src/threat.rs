@@ -261,7 +261,7 @@ impl Enemy {
             match self.kind {
                 Spitter if distance < 8.5 => return None,
                 Stinger if distance < 8. => travel = self.facing.perp() * flank,
-                Stalker if (3.4..13.).contains(&distance) => {
+                Stalker if (3.4..13.).contains(&distance) && (!straggler || distance < 8.5) => {
                     // Converge obliquely so the pack splits around the player.
                     travel = self.facing.turn(flank * 0.68);
                     self.facing = travel;
@@ -272,7 +272,7 @@ impl Enemy {
             // A lone heavy otherwise trails a circling operator indefinitely,
             // just outside the closest zoom and even outside shotgun range.
             let speed = if straggler && distance > 9.5 {
-                self.kind.pace().max(4.35)
+                self.kind.pace().max(4.8)
             } else {
                 self.kind.pace() * if self.frenzy > 0. { 1.25 } else { 1. }
             };

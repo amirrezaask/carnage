@@ -5,7 +5,9 @@ import {readFile} from 'node:fs/promises'
 import {createSimulation,TITLE,COMBAT,DEPLOY,EQUIP,HOME,RELOAD,BUY,ACTOR_SIZE,EVENT_SIZE,SPECIES} from '../web/runtime.js'
 const wasm=await readFile(new URL('../dist/review/carnage.wasm',import.meta.url))
 test('browser memory view, events and commands',async()=>{
-  const {state:s,action,tick}=await createSimulation(wasm)
+  const {state:s,action,tick,wrecks}=await createSimulation(wasm)
+  assert.equal(wrecks.length,12)
+  assert.ok(wrecks.every(w=>w.length===3&&w.every(Number.isFinite)))
   assert.equal(s.phase,TITLE)
   assert.equal(s.count,32)
   assert.equal(new Set(Array.from({length:s.count},(_,i)=>s.raw[s.actorsAt+ACTOR_SIZE*i+4])).size,SPECIES.length)
@@ -28,6 +30,7 @@ test('browser memory view, events and commands',async()=>{
   assert.equal(s.guns[0].rounds,15)
   action(HOME)
   assert.equal(tick().phase,TITLE)
+  assert.equal(wrecks[0][0],Math.fround(22.9))
 })
 test('repeatable 240-actor stress frame in review builds',async t=>{
   const {action,tick}=await createSimulation(wasm)

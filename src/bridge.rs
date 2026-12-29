@@ -4,6 +4,7 @@
 use crate::arena::{Arena, Controls, Effect, Payload};
 use crate::math::{V, v};
 use crate::run::{GUNS, Phase};
+use crate::street::LAYOUT;
 use std::cell::RefCell;
 
 struct Session {
@@ -114,6 +115,18 @@ impl Session {
         f[0] = f.len() as f32;
         f.as_ptr()
     }
+}
+
+// SAFETY: Unique WebAssembly export, fixed scalar result as for carnage_frame.
+// A single startup read gives the renderer the collision geometry.
+#[unsafe(no_mangle)]
+pub extern "C" fn carnage_street() -> *const f32 {
+    SESSION.with_borrow_mut(|s| {
+        s.data.clear();
+        s.data.push(LAYOUT.len() as f32);
+        s.data.extend_from_slice(LAYOUT.as_flattened());
+        s.data.as_ptr()
+    })
 }
 
 // SAFETY: Names are unique in this standalone module and its exports use

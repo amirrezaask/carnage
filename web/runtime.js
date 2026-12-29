@@ -15,6 +15,9 @@ export const AUDIO = ['pistol','scatter','rifle','rotary','launch','lock','hit',
 export async function createSimulation(bytes) {
   const {instance} = await WebAssembly.instantiate(bytes)
   const {memory,carnage_frame:frame,carnage_action:action}=instance.exports
+  const map=instance.exports.carnage_street()
+  const count=new Float32Array(memory.buffer,map,1)[0]
+  const wrecks=Array.from({length:count},(_,i)=>Array.from(new Float32Array(memory.buffer,map+4+i*12,3)))
   const guns=GUNS.map(()=>({}))
   const result={guns}
   const tick=(dt=0,dx=0,dy=0,ax=0,ay=0,fire=false)=>{
@@ -39,5 +42,5 @@ export async function createSimulation(bytes) {
     return result
   }
   tick()
-  return {state:result,tick,action:(k,arg=0)=>Boolean(action(k,arg))}
+  return {state:result,wrecks,tick,action:(k,arg=0)=>Boolean(action(k,arg))}
 }
