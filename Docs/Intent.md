@@ -19,3 +19,5 @@ After the swarm build, AMIRREZA chose a small pool of light around the operator,
 AMIRREZA approved the first Blackout version at e9ff3b2 and asked for a street that feels endless in the dark. Expand the city before filming the trailer. Preserve the approved combat, atmosphere and controls. See [the city and trailer plan](Endless.md).
 
 AMIRREZA’s last weather change calls for a sudden, one-second flash across the entire visible city with a lightning sound. Keep the existing visual flash and audio preferences independent. Film the updated weather in both cuts.
+
+After testing the loop, AMIRREZA asked for constant pressure from all directions and a richer thunder sound. The chase and storm changes in e8edd9b are the reference for Classic. He then chose [All out and eight difficulty controls](Difficulty.md), set before deployment and locked throughout a run. Capture both trailers after these changes.
