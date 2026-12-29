@@ -125,7 +125,9 @@ def material(name, tint=None, paint=False):
     link(result, alpha, "")
     connect(color, prop.MP_EMISSIVE_COLOR if vapor else prop.MP_BASE_COLOR)
     connect(alpha, prop.MP_OPACITY if vapor else prop.MP_OPACITY_MASK if paint else prop.MP_ROUGHNESS)
-    edit.recompile_material(mat)
+    errors = edit.recompile_material(mat)
+    if errors:
+        raise RuntimeError(f"Shader error in {path} {errors}")
     if not assets.save_loaded_asset(mat,False):
         raise RuntimeError(f"Failed to write {path}")
     ue.log(f"Carnage built {path}")
