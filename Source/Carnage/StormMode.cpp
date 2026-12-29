@@ -149,15 +149,20 @@ void AStormMode::BuildYard()
 {
     auto *World = GetWorld();
     Moon = World->SpawnActor<ADirectionalLight>(FVector(0, 0, 1800), FRotator(-47, 132, 0));
-    auto *Key = Moon->GetLightComponent();
+    auto *Key = CastChecked<UDirectionalLightComponent>(Moon->GetLightComponent());
     Key->SetMobility(EComponentMobility::Movable);
     Key->SetLightColor(FLinearColor(.46f, .68f, 1));
-    Key->SetIntensity(3.2f);
+    Key->SetIntensity(2.4f);
+    Key->SetCastShadows(true);
+    Key->SetDynamicShadowCascades(2);
+    Key->SetDynamicShadowDistanceMovableLight(8600);
+    Key->SetShadowBias(.35f);
+    Key->SetLightSourceAngle(1.05f);
     auto *Bounce = World->SpawnActor<ADirectionalLight>(FVector(0, 0, 1750), FRotator(-27, 24, 0));
     Bounce->GetLightComponent()->SetMobility(EComponentMobility::Movable);
     Bounce->GetLightComponent()->SetCastShadows(false);
     Bounce->GetLightComponent()->SetLightColor(FLinearColor(.67f, .8f, 1));
-    Bounce->GetLightComponent()->SetIntensity(1.05f);
+    Bounce->GetLightComponent()->SetIntensity(.62f);
     Mist = World->SpawnActor<AExponentialHeightFog>();
     Mist->GetComponent()->SetMobility(EComponentMobility::Movable);
     Mist->GetComponent()->SetFogInscatteringColor(FLinearColor(.027f, .045f, .062f));
@@ -171,6 +176,20 @@ void AStormMode::BuildYard()
     auto *Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     const FLinearColor Colors[] = {
         {.31f, .012f, .02f}, {.9f, .79f, .06f}, {.19f, .002f, .005f}, {1, .63f, .18f}};
+    auto Finish = [](const TCHAR *Name) {
+        const auto Path = FString::Printf(TEXT("/Game/Carnage/Models/SurfaceFX/M_%s.M_%s"), Name, Name);
+        return LoadObject<UMaterialInterface>(nullptr, *Path);
+    };
+    auto *Vents = NewObject<UInstancedStaticMeshComponent>(Host);
+    Vents->SetupAttachment(Root);
+    Vents->SetMobility(EComponentMobility::Movable);
+    Vents->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Vents->SetCanEverAffectNavigation(false);
+    Vents->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
+    Vents->SetMaterial(0, Finish(TEXT("Vent")));
+    Vents->SetCastShadow(false);
+    Vents->RegisterComponent();
+    const auto Billboard = FRotationMatrix::MakeFromXZ(Angle.RotateVector({0, 1, 0}), -Angle.Vector()).Rotator();
     Poses.SetNum(PartCount);
     for (int32 I = 0; I < PartCount; ++I)
     {
@@ -198,7 +217,18 @@ void AStormMode::BuildYard()
         }
         else
             M->SetStaticMesh(I == Brass ? Box : Ball);
-        M->SetCastShadow(I != Blood && I != Brass && I != Zone && I != Drain);
+        if (I == Zone)
+        {
+            for (int32 Slot = 0; Slot < M->GetNumMaterials(); ++Slot)
+            {
+                const bool Stencil = M->GetMaterial(Slot)->GetName().Contains(TEXT("Stencil"));
+                M->SetMaterial(Slot, Finish(Stencil ? TEXT("Stencil") : TEXT("Stripe")));
+            }
+        }
+        else if (I == Pool || I == Ichor)
+            M->SetMaterial(0, Finish(I == Pool ? TEXT("Blood") : TEXT("Ichor")));
+        M->SetCastShadow(I != Blood && I != Brass && I != Zone && I != Drain && I != Deck &&
+                         I != Tracer && I != FlashMesh && I != Pool && I != Ichor && I != ShellCase);
         M->RegisterComponent();
         // Distance-based streaming underestimates detail in our ortho view.
         if (I < Muscle || I >= StrideStart)
@@ -224,7 +254,7 @@ void AStormMode::BuildYard()
         for (int Y = -1; Y <= 1; ++Y)
         {
             Place(Zone, {X * 1800. - 387, Y * 1800. + 317, 1}, 90, .84f);
-            Lamp(World, {X * 1800., Y * 1800., 595}, {.49f, .69f, 1}, 11400, 1580);
+            Lamp(World, {X * 1800., Y * 1800., 595}, {.49f, .69f, 1}, 8350, 1580);
         }
     for (int Side = 0; Side < 4; ++Side)
     {
@@ -234,7 +264,9 @@ void AStormMode::BuildYard()
             double Y = 600. * I + 300;
             Place(Turbine, R.RotateVector({3130, Y, 0}), R.Yaw);
             Place(Pipe, R.RotateVector({3050, Y - 300, 415}), R.Yaw + 90, 7.f, -90);
-            Lamp(World, R.RotateVector({2970, Y - 275, 256}), {1, .32f, .065f}, 16900, 980);
+            Lamp(World, R.RotateVector({2970, Y - 275, 256}), {1, .32f, .065f}, 12700, 990);
+            Vents->AddInstance(FTransform(Billboard, R.RotateVector({2842, Y, 143}), FVector(8.7, 4.9, 1)));
+            Vents->AddInstance(FTransform(Billboard, R.RotateVector({2920, Y - 163, 232}), FVector(7.6, 5.4, 1)));
             if (I % 2 == 0)
             {
                 Place(DepotCrate, R.RotateVector({2990, Y, 0}), R.Yaw, 1.43f);
@@ -365,7 +397,7 @@ void AStormMode::Tick(float Seconds)
         {
             Field.weather.tick(Seconds);
             Mist->GetComponent()->SetFogDensity(Field.weather.fog);
-            Moon->GetLightComponent()->SetIntensity(3.2f + (bLightning ? Field.weather.flash * 18 : 0));
+            Moon->GetLightComponent()->SetIntensity(2.3f + (bLightning ? Field.weather.flash * 18 : 0));
             for (auto &E : Field.foes)
                 E.stride = FMath::Fmod(E.stride + Seconds * .28f, 1.f);
             DrawWorld();
@@ -434,7 +466,7 @@ void AStormMode::Tick(float Seconds)
     if (RainLoop)
         RainLoop->SetVolumeMultiplier(.025f + .55f * Field.weather.rain);
     View->SetActorLocation(At(Field.player, 80) - Angle.Vector() * 4600);
-    Moon->GetLightComponent()->SetIntensity(3.95f - Field.weather.rain +
+    Moon->GetLightComponent()->SetIntensity(3.1f - Field.weather.rain +
                                             (bLightning ? Field.weather.flash * 18 : 0));
     Mist->GetComponent()->SetFogDensity(Field.weather.fog);
     Gunlight->SetActorLocation(At(Field.player + Field.aim * 100, 118));
@@ -674,8 +706,8 @@ void AStormHUD::DrawHUD()
         const float Y = FMath::Frac(Rain.FRand() + Fall) * H;
         const float X = FMath::Frac(Rain.FRand() + Time * .066f +
                                    Y / H * (.035f + F.weather.wind * .13f) + .1f) * W;
-        const float Alpha = .035f + Layer * Layer * .14f + (Mode->bLightning ? F.weather.flash * .12f : 0);
-        FCanvasTileItem Drop(FVector2D(X, Y), FVector2D(S * (.4 + .55 * Layer), S * (5 + 13 * Layer)),
+        const float Alpha = .082f + Layer * Layer * .235f + (Mode->bLightning ? F.weather.flash * .12f : 0);
+        FCanvasTileItem Drop(FVector2D(X, Y), FVector2D(S * (.54 + .47 * Layer), S * (7 + 12 * Layer)),
                              FLinearColor(.51f, .65f, .78f, Alpha));
         Drop.BlendMode = SE_BLEND_Translucent;
         Drop.Rotation = FRotator(0, -9 - F.weather.wind * 12, 0);
