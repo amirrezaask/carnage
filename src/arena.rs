@@ -1,13 +1,12 @@
 use crate::math::{Dice, V, v};
 use crate::run::{GUNS, Phase, RIFLE, ROCKET, Run, SHOTGUN, wave_size};
-use crate::street::Street;
+use crate::street::{BLOCKS, SIZE, Street};
 use crate::support::{Ability, SHOCK_RADIUS, Support, TICKS_PER_SECOND};
 use crate::threat::Attack;
 pub use crate::threat::{Enemy, Kind, Rank};
 use crate::weather::Weather;
 use std::f32::consts::FRAC_1_SQRT_2;
 
-pub const EDGE: f32 = 30.;
 pub const LIMIT: usize = 320;
 pub const DT: f32 = 1. / TICKS_PER_SECOND as f32;
 const BLAST_RADIUS: f32 = 4.8;
@@ -168,22 +167,16 @@ impl Arena {
     }
 
     fn spawn(&mut self) {
-        let t = self.dice.range(-EDGE, EDGE);
-        let mut p = match self.dice.roll(4) {
-            0 => v(t, EDGE),
-            1 => v(-EDGE, t),
-            2 => v(t, -EDGE),
-            _ => v(EDGE, t),
-        };
-        // The first contacts arrive in sight. Later attackers stream from the
-        // four edges and never materialize on top of a retreating player.
+        // The first contacts arrive in sight. The rest enter from the dark
+        // streets around the operator, including after a long retreat.
         let slot = wave_size(self.run.wave) - self.run.remaining;
-        if self.run.wave == 1 && slot < 3 {
+        let p = if self.run.wave == 1 && slot < 3 {
             let (x, up) = [(2.7, 6.7), (-8.5, 3.1), (9., 4.8)][slot];
-            p = HOME + screen_space(x, up);
-        } else if (p - self.player).sq() < 14. * 14. {
-            p = p * -1.;
-        }
+            HOME + screen_space(x, up)
+        } else {
+            let angle = self.dice.range(0., std::f32::consts::TAU);
+            self.player + V::X.turn(angle) * self.dice.range(34., 43.)
+        };
         self.add_wave_enemy(p, slot);
         self.run.remaining -= 1;
     }
@@ -305,6 +298,17 @@ impl Arena {
         let mut ruptured = false;
         for i in 0..self.foes.len() {
             let e = &mut self.foes[i];
+            // A pack left several streets behind cuts in ahead out of sight.
+            // Preserve identity, wounds, armor, kill count and bounty. No one
+            // has to backtrack through empty streets to finish a wave.
+            let lead = self.player - e.pos;
+            if lead.sq() > 50. * 50. {
+                let dir = lead.unit().turn(self.dice.range(-0.88, 0.88));
+                e.pos = self
+                    .street
+                    .slide(self.player + dir * self.dice.range(36., 41.), e.radius());
+                e.facing = dir * -1.;
+            }
             let from = e.pos;
             let attack = e.advance(self.player, self.aim, stragglers);
             if e.rush <= 0. && e.stun <= 0. && e.pos != from {
@@ -381,8 +385,8 @@ impl Arena {
                 } else {
                     gap * (0.5 * (space / d.sqrt() - 1.))
                 };
-                a.pos = (a.pos + push).limit(EDGE);
-                b.pos = (b.pos - push).limit(EDGE);
+                a.pos += push;
+                b.pos -= push;
             }
         }
         for e in &mut self.foes {
@@ -460,7 +464,7 @@ impl Arena {
             };
             b.pos += b.dir * (DT * speed);
             b.life -= DT;
-            let gone = b.life <= 0. || b.pos.x.abs() >= EDGE || b.pos.y.abs() >= EDGE;
+            let gone = b.life <= 0.;
             if let Payload::Rocket(damage) = b.payload {
                 if !gone
                     && !self
@@ -504,8 +508,9 @@ impl Arena {
         let before = self.player;
         self.webbed = (self.webbed - DT).max(0.);
         let speed = if self.webbed > 0. { 3.72 } else { 5.6 };
-        let next = (self.player + c.movement.unit() * (speed * DT)).limit(EDGE - 0.8);
+        let next = self.player + c.movement.unit() * (speed * DT);
         self.player = self.street.slide(next, 0.36);
+        self.street.follow(self.player);
         let delta = self.player - before;
         if c.aim.sq() > 1e-5 {
             self.aim = c.aim.unit();
@@ -547,10 +552,38 @@ impl Arena {
         }
     }
 
+    pub fn origin(&self) -> [i32; 2] {
+        self.street.origin
+    }
+
+    // Keep metre coordinates small enough for precise hits and shadows.
+    // Rebase only between frames so every event uses one coordinate system.
+    fn rebase(&mut self) {
+        let span = SIZE * BLOCKS as f32;
+        if self.player.x.abs() < span && self.player.y.abs() < span {
+            return;
+        }
+        let dx = (self.player.x / span) as i32 * BLOCKS;
+        let dy = (self.player.y / span) as i32 * BLOCKS;
+        let delta = v(dx as f32, dy as f32) * SIZE;
+        self.street.origin[0] += dx;
+        self.street.origin[1] += dy;
+        self.player -= delta;
+        for e in &mut self.foes {
+            e.pos -= delta;
+        }
+        for b in &mut self.bolts {
+            b.pos -= delta;
+        }
+        self.support.rebase(delta);
+        self.street.follow(self.player);
+    }
+
     /// Keep a click received between simulation ticks. Discard excess time on
     /// return from a suspended tab, so a hidden game cannot fast-forward.
     pub fn frame(&mut self, seconds: f32, c: Controls) {
         self.events.clear();
+        self.rebase();
         self.trigger |= c.firing && self.run.phase == Phase::Combat;
         self.accumulator += seconds.clamp(0., 0.12);
         while self.accumulator >= DT {

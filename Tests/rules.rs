@@ -147,7 +147,7 @@ fn fixed_steps_keep_the_game_independent_of_refresh_rate() {
     }
     assert_eq!(a.player, b.player);
     assert_eq!(a.foes.len(), b.foes.len());
-    assert_eq!(a.player.x, EDGE - 0.8);
+    assert!(a.player.x > 30., "player stopped at the old perimeter");
     assert_eq!(a.run.rounds, b.run.rounds);
 }
 
@@ -167,7 +167,8 @@ fn a_large_pack_is_bounded_and_can_kill_the_player() {
     assert_eq!(a.run.phase, Phase::Dead);
     assert_eq!(a.run.hp, 0);
     for e in a.foes {
-        assert_eq!(e.pos.limit(EDGE), e.pos);
+        assert!(e.pos.sq().is_finite());
+        assert!((e.pos - a.player).len() < 51.);
     }
 }
 
@@ -828,4 +829,88 @@ fn a_whole_pack_beyond_the_beam_closes_after_the_last_spawn() {
         a.frame(DT, Controls::default());
     }
     assert!(a.foes.iter().all(|e| e.pos.len() < 11.));
+}
+
+fn street_position(a: &Arena) -> V {
+    let [x, y] = a.origin();
+    a.player + v(x as f32, y as f32) * 24.
+}
+
+#[test]
+fn kilometres_of_uninterrupted_road_retrace_to_the_same_crossing() {
+    let mut a = Arena::new(109);
+    a.run.remaining = 0;
+    a.player = v(10.4, 18.5);
+    let home = a.player;
+    for dir in [V::X, V::X.perp(), V::X * -1., V::X.perp() * -1.] {
+        let start = street_position(&a);
+        // Turn at the 98th intersection so each leg follows the open road.
+        for _ in 0..4200 {
+            let previous = street_position(&a);
+            a.frame(
+                0.1,
+                Controls {
+                    movement: dir,
+                    ..Default::default()
+                },
+            );
+            let delta = street_position(&a) - previous;
+            assert!(
+                delta.dot(dir) > 0.50 && delta.dot(dir) < 0.62,
+                "stalled near {previous:?} with direction {dir:?} and step {delta:?}"
+            );
+            assert!(a.player.x.abs() < 289. && a.player.y.abs() < 289.);
+        }
+        assert!(((street_position(&a) - start).len() - 2352.).abs() < 0.3);
+    }
+    assert!((street_position(&a) - home).len() < 0.2);
+}
+
+#[test]
+fn a_rocket_and_six_airstrike_impacts_keep_their_world_positions_across_a_shift() {
+    let mut a = Arena::new(91);
+    a.player = v(287.93, 18.5);
+    a.run.remaining = 0;
+    a.foes
+        .push(Enemy::new(a.player + v(0., -27.), Kind::Brute, 1, 1));
+    a.run.level[ROCKET] = 1;
+    a.run.rounds[ROCKET] = 5;
+    a.run.selected = ROCKET;
+    assert!(a.call(Airstrike));
+    let mut hits = Vec::new();
+    for frame in 0..190 {
+        a.frame(
+            DT,
+            Controls {
+                movement: V::X,
+                aim: if frame == 0 { V::X } else { V::X.perp() },
+                firing: frame == 0,
+            },
+        );
+        if frame == 10 {
+            assert_eq!(a.origin(), [12, 0]);
+            assert_eq!(a.bolts.len(), 1);
+            assert!((a.bolts[0].pos.x + 288. - (287.93 + 5.6 * DT + 11. * 48. * DT)).abs() < 0.002);
+        }
+        for effect in &a.events {
+            if let Effect::Blast(p) = effect {
+                hits.push(p.x + a.origin()[0] as f32 * 24.);
+            }
+        }
+    }
+    assert_eq!(hits.len(), 6);
+    for (i, pos) in hits.into_iter().enumerate() {
+        assert!((pos - (287.93 + 5.6 * DT + 3. * (i as f32 + 1.))).abs() < 0.002);
+    }
+}
+
+#[test]
+fn losing_a_pack_in_the_dark_preserves_its_injuries_and_rewards() {
+    let mut a = encounter(Kind::Brute, -55., Rank::Elite);
+    a.foes[0].hp = 13.;
+    a.frame(DT, Controls::default());
+    let e = &a.foes[0];
+    assert_eq!((e.id, e.hp, e.rank()), (1, 13., Rank::Elite));
+    assert!(e.pos.x > 0. && e.pos.len() > 30. && e.pos.len() < 46.);
+    assert_eq!((a.run.remaining, a.run.kills, a.run.cash), (0, 0, 0));
 }

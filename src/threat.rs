@@ -1,4 +1,4 @@
-use crate::arena::{DT, EDGE};
+use crate::arena::DT;
 use crate::math::V;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -246,7 +246,7 @@ impl Enemy {
         self.frenzy = (self.frenzy - DT).max(0.);
         if self.stun > 0. {
             self.stun = (self.stun - DT).max(0.);
-            self.pos = (self.pos - self.facing * (self.shove * DT)).limit(EDGE);
+            self.pos -= self.facing * (self.shove * DT);
             self.shove *= 0.924;
             return None;
         }
@@ -277,7 +277,7 @@ impl Enemy {
                 }
                 _ => 14.,
             };
-            self.pos = (self.pos + self.facing * (speed * DT)).limit(EDGE);
+            self.pos += self.facing * (speed * DT);
             if self.rush == 0. && self.kind == Ravager {
                 self.attack = 3.1;
             }
@@ -347,7 +347,7 @@ impl Enemy {
             } else {
                 self.kind.pace() * if self.frenzy > 0. { 1.25 } else { 1. }
             };
-            self.pos = (self.pos + travel * (DT * speed)).limit(EDGE);
+            self.pos += travel * (DT * speed);
         }
         self.stride = (self.stride + (self.pos - before).len() / self.kind.stride()).fract();
         None

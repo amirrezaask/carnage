@@ -96,6 +96,12 @@ impl Support {
         self.flight = None;
     }
 
+    pub fn rebase(&mut self, delta: V) {
+        if let Some(run) = &mut self.flight {
+            run.origin -= delta;
+        }
+    }
+
     pub fn step(&mut self, origin: V, direction: V) -> Orders {
         let called = self.air.step(AIR_SECONDS);
         let shock = self.shock.step(SHOCK_SECONDS);

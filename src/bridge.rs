@@ -4,7 +4,7 @@
 use crate::arena::{Arena, Controls, DT, Effect, Payload};
 use crate::math::{V, v};
 use crate::run::{GUNS, Phase};
-use crate::street::LAYOUT;
+use crate::street::{BLOCKS, CROSSING, SIZE, block, seed, style};
 use crate::support::{
     AIR_COUNT, AIR_DELAY, AIR_INTERVAL, AIR_SECONDS, AIR_SPACING, Ability, SHOCK_RADIUS,
     SHOCK_SECONDS,
@@ -14,10 +14,11 @@ use std::cell::RefCell;
 struct Session {
     game: Arena,
     data: Vec<f32>,
+    tile: [f32; 18],
 }
 
 thread_local! {
-    static SESSION: RefCell<Session> = RefCell::new(Session{game:Arena::title(),data:Vec::with_capacity(8192)});
+    static SESSION: RefCell<Session> = RefCell::new(Session{game:Arena::title(),data:Vec::with_capacity(8192),tile:[0.;18]});
 }
 
 impl Session {
@@ -58,6 +59,8 @@ impl Session {
             a.webbed,
             a.recharge(Ability::Airstrike),
             a.recharge(Ability::Shockwave),
+            a.origin()[0] as f32,
+            a.origin()[1] as f32,
         ]);
         for (i, g) in GUNS.iter().enumerate() {
             let l = r.level[i];
@@ -144,10 +147,36 @@ pub extern "C" fn carnage_rules() -> *const f32 {
             AIR_SPACING,
             f32::from(AIR_COUNT),
             SHOCK_RADIUS,
-            LAYOUT.len() as f32,
+            SIZE,
+            CROSSING.x,
+            CROSSING.y,
+            BLOCKS as f32,
         ]);
-        s.data.extend_from_slice(LAYOUT.as_flattened());
         s.data.as_ptr()
+    })
+}
+
+// SAFETY: As above. This fixed-size buffer is separate from the live combat
+// snapshot. Looking up scenery cannot invalidate the current frame.
+#[unsafe(no_mangle)]
+pub extern "C" fn carnage_block(x: i32, y: i32) -> *const f32 {
+    SESSION.with_borrow_mut(|s| {
+        s.tile[0] = seed(x, y) as f32;
+        s.tile[1] = style(x, y) as f32;
+        let mut occupied = 0u8;
+        for (i, wall) in block(x, y).into_iter().enumerate() {
+            if let Some(w) = wall {
+                occupied |= 1 << i;
+                let at = 3 + i * 3;
+                s.tile[at..at + 3].copy_from_slice(&[
+                    w.center.x,
+                    w.center.y,
+                    w.axis.y.atan2(w.axis.x),
+                ]);
+            }
+        }
+        s.tile[2] = f32::from(occupied);
+        s.tile.as_ptr()
     })
 }
 

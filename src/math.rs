@@ -32,9 +32,6 @@ impl V {
     pub fn perp(self) -> Self {
         v(-self.y, self.x)
     }
-    pub fn limit(self, w: f32) -> Self {
-        v(self.x.clamp(-w, w), self.y.clamp(-w, w))
-    }
 }
 impl Add for V {
     type Output = Self;

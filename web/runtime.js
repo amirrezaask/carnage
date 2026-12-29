@@ -17,9 +17,14 @@ export async function createSimulation(bytes) {
   const {instance} = await WebAssembly.instantiate(bytes)
   const {memory,carnage_frame:frame,carnage_action:action}=instance.exports
   const map=instance.exports.carnage_rules()
-  const [air,shock,delay,interval,spacing,salvo,radius,count]=new Float32Array(memory.buffer,map,8)
+  const [air,shock,delay,interval,spacing,salvo,radius,size,cornerX,cornerY,blocks]=new Float32Array(memory.buffer,map,11)
   const rules={air,shock,delay,interval,spacing,salvo,radius}
-  const wrecks=Array.from({length:count},(_,i)=>Array.from(new Float32Array(memory.buffer,map+32+i*12,3)))
+  const city={size,cornerX,cornerY,blocks,span:size*blocks,block(i,j){
+    const data=new Float32Array(memory.buffer,instance.exports.carnage_block(i,j),18)
+    const [seed,style,mask]=data
+    const sites=Array.from({length:5},(_,k)=>mask&(1<<k)?Array.from(data.subarray(3+3*k,6+3*k)):null)
+    return {i:(i%blocks+blocks)%blocks,j:(j%blocks+blocks)%blocks,seed,style,sites}
+  }}
   const guns=GUNS.map(()=>({}))
   const result={guns}
   const tick=(dt=0,dx=0,dy=0,ax=0,ay=0,fire=false)=>{
@@ -30,8 +35,8 @@ export async function createSimulation(bytes) {
     ;[,result.phase,result.time,result.wave,result.remaining,result.hp,result.kills,result.cash,
       result.slot,result.cooldown,result.reload,result.immunity,result.x,result.y,result.ax,result.ay,
       result.gait,result.moving,result.sky,result.rain,result.mist,result.wind,result.flash,
-      result.count,result.bolts,result.events,result.webbed,result.air,result.shock]=f
-    let i=29
+      result.count,result.bolts,result.events,result.webbed,result.air,result.shock,result.blockX,result.blockY]=f
+    let i=31
     for(const g of guns) {
       g.level=f[i++]; g.rounds=f[i++]; g.capacity=f[i++]; g.price=f[i++]
       g.damage=f[i++]; g.next=f[i++]; g.pellets=f[i++]; g.reload=f[i++]
@@ -44,5 +49,5 @@ export async function createSimulation(bytes) {
     return result
   }
   tick()
-  return {state:result,wrecks,rules,tick,action:(k,arg=0)=>Boolean(action(k,arg))}
+  return {state:result,city,rules,tick,action:(k,arg=0)=>Boolean(action(k,arg))}
 }
