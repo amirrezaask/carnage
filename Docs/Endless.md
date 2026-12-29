@@ -28,6 +28,12 @@ Three.js draws a 4 by 4 neighborhood. The ground and settled meshes each keep a 
 
 The weather change requested after the first city build ships in 0.4.1. During thunderstorms a single hard strike lights the scene and the distant fog. It holds long enough to read the whole pack and fades to the normal torch view after a second. Strike timing and weather transitions stay in Rust. The audio layer catches the first lit frame even if the display misses the peak. The native `thunder` check records the actual frame sequence and mix. At 30 fps it measured frames 119 through 148 inclusive.
 
+## Pressure on open roads
+
+AMIRREZA found long rests during a live wave, especially after running across the new loop. Keep the armory as the guaranteed break. Bring the wave in from all sides, have pursuers cut across a moving player's route, and let isolated survivors rejoin from side streets in the dark. Preserve the existing wave totals, injury, armor, support, attack warnings and payout. Never move a visible enemy or move one during a lightning reveal.
+
+Measure the same 40 starts on each route with `node Tools/pressure.mjs`. On the 0.4.1 release, the median longest time with nothing inside nine metres was 10.27 seconds when running east with a pistol and 34.23 seconds when circling. Check that the first wave is still beatable with the starter weapon and rerun the paid progression tests. Improve the close lightning crack and give the thunder room to roll through the street, including under the metal score.
+
 ## Capture
 
 Check the production game, the offline file and the Mac bundle. AMIRREZA chose two cuts, a widescreen trailer and a short vertical teaser. Use actual Three.js scenes and combat, including travel through several streets, new monsters, the gunship, shockwave and a lightning reveal. Use the original Carnage score and effects. Finish on the title. Verify the exported picture and sound.
