@@ -3,6 +3,21 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {CAST,SPECIES} from './runtime.js'
 
 export async function binary(path) {
+  // A standalone HTML export stores the identical release bytes inline.
+  const asset=document.getElementById('asset-'+path)
+  if(asset){
+    const text=asset.textContent
+    let bytes
+    if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(text)
+    else {
+      const raw=atob(text)
+      bytes=new Uint8Array(raw.length)
+      for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+    }
+    asset.remove()
+    const decoded=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+    return new Response(decoded).arrayBuffer()
+  }
   const response=await fetch(path)
   if(!response.ok) throw Error(path+' returned '+response.status)
   return response.arrayBuffer()

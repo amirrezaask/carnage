@@ -11,7 +11,8 @@ const server=createServer(async(req,res)=>{
   const p=raw==='/'?'/index.html':raw
   if(!/^\/(?:audio\/|art\/)?[a-zA-Z0-9_-]+\.[a-z]+$/.test(p)||!types[extname(p)]){res.writeHead(404).end();return}
   try{
-    const data=await readFile(root+p.slice(1))
+    const file=mode==='site'&&p==='/Carnage.html'?root+'../Carnage.html':root+p.slice(1)
+    const data=await readFile(file)
     res.writeHead(200,{'Content-Type':types[extname(p)],'Cache-Control':'no-store','Content-Length':data.length})
     res.end(data)
   }catch{res.writeHead(404).end()}
