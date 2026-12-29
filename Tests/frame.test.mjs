@@ -1,3 +1,4 @@
+import {presets} from '../web/difficulty.js'
 import {clearWave,demonstration} from '../web/review.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -54,10 +55,10 @@ test('repeatable 240-actor stress frame in review builds',async t=>{
   assert.ok(s.raw.every(Number.isFinite))
   assert.ok(s.kills>0)
 })
-test('full first wave, paid shotgun, upgrade, and next deployment',async()=>{
+test('Classic full first wave, paid shotgun, upgrade, and next deployment',async()=>{
   const sim=await createSimulation(wasm)
   const {state:s,action,tick}=sim
-  assert.ok(action(DEPLOY,1803))
+  assert.ok(action(DEPLOY,1803,presets[1][1]))
   tick()
   const clear=()=>{
     clearWave(sim)

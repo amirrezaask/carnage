@@ -3,6 +3,10 @@
 import {readFile} from 'node:fs/promises'
 import {createSimulation,COMBAT,DEPLOY,HOME,SHOP,ACTOR_SIZE} from '../web/runtime.js'
 
+import {initial,presets,nameOf} from '../web/difficulty.js'
+
+const tuning=process.argv.includes('--all-out')?initial:presets[1][1]
+console.log(nameOf(tuning))
 const wasm=await readFile(new URL('../dist/site/carnage.wasm',import.meta.url))
 const hz=30,seeds=40
 const routes={
@@ -20,7 +24,7 @@ for(const armed of [false,true]){
     let frames=0,pressure=0,cleared=0,dead=0,hits=0
     const {state:s,action,tick}=await createSimulation(wasm)
     for(let i=1;i<=seeds;i++){
-      if(!action(HOME)||!action(DEPLOY,7919*i))throw Error('Failed to deploy')
+      if(!action(HOME)||!action(DEPLOY,7919*i,tuning))throw Error('Failed to deploy')
       tick()
       let gap=0,longest=0
       for(let f=0;f<60*hz&&s.phase===COMBAT;f++){

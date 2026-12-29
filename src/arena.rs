@@ -1,6 +1,7 @@
+use crate::difficulty::Difficulty;
 use crate::math::{Dice, V, v};
 use crate::pursuit::Pursuit;
-use crate::run::{GUNS, Phase, RIFLE, ROCKET, Run, SHOTGUN, wave_size};
+use crate::run::{GUNS, Phase, RIFLE, ROCKET, Run, SHOTGUN};
 use crate::street::{BLOCKS, SIZE, Street};
 use crate::support::{Ability, SHOCK_RADIUS, Support, TICKS_PER_SECOND};
 use crate::threat::Attack;
@@ -82,8 +83,12 @@ fn screen_space(right: f32, up: f32) -> V {
 
 impl Arena {
     pub fn new(seed: u32) -> Self {
+        Self::with_difficulty(seed, Difficulty::default())
+    }
+
+    pub fn with_difficulty(seed: u32, difficulty: Difficulty) -> Self {
         Self {
-            run: Run::default(),
+            run: Run::new(difficulty),
             weather: Weather::new(seed),
             player: HOME,
             aim: v(0.94, -0.34).unit(),
@@ -94,7 +99,7 @@ impl Arena {
             foes: Vec::with_capacity(LIMIT),
             bolts: Vec::with_capacity(80),
             events: Vec::with_capacity(80),
-            support: Support::default(),
+            support: Support::new(difficulty),
             street: Street::new(),
             pursuit: Pursuit::default(),
             dice: Dice::new(seed),
@@ -161,6 +166,7 @@ impl Arena {
 
     fn add(&mut self, pos: V, kind: Kind, rank: Rank) {
         let mut e = Enemy::new(pos, kind, self.run.wave, self.next_id).armored(rank);
+        e.hp *= self.run.difficulty.enemy_health;
         e.pos = self.street.slide(pos, e.radius());
         e.facing = (self.player - pos).unit();
         e.stride = self.dice.range(0., 1.);
@@ -170,7 +176,7 @@ impl Arena {
     }
 
     fn spawn(&mut self) {
-        let slot = wave_size(self.run.wave) - self.run.remaining;
+        let slot = self.run.wave_total() - self.run.remaining;
         // All three scouts are present in the first playable frame.
         if self.run.wave == 1 && slot == 0 {
             for (i, (x, up)) in [(2.7, 6.7), (-8.5, 3.1), (9., 4.8)].into_iter().enumerate() {
@@ -313,7 +319,13 @@ impl Arena {
         for i in 0..self.foes.len() {
             let e = &mut self.foes[i];
             let from = e.pos;
-            let attack = e.advance(self.player, self.aim, &self.pursuit, stragglers);
+            let attack = e.advance(
+                self.player,
+                self.aim,
+                &self.pursuit,
+                stragglers,
+                self.run.difficulty.enemy_speed,
+            );
             if e.rush <= 0. && e.stun <= 0. && e.pos != from {
                 e.pos = self.street.chase(from, e.pos, self.player, e.radius());
             }
@@ -503,7 +515,8 @@ impl Arena {
 
     fn step(&mut self, c: Controls) {
         self.time += DT;
-        self.weather.advance(DT);
+        // Keep the lightning reveal at one real second, even in slow motion.
+        self.weather.advance(DT / self.run.difficulty.speed);
         if self.run.phase != Phase::Combat {
             return;
         }
@@ -530,7 +543,7 @@ impl Arena {
                 self.spawn();
                 // Send reinforcements in packs instead of dumping the entire
                 // wave at the perimeter before the first engagement.
-                let deployed = wave_size(self.run.wave) - self.run.remaining;
+                let deployed = self.run.wave_total() - self.run.remaining;
                 let pack = 12 + self.run.wave.min(14) as usize;
                 self.spawn_timer = if deployed.is_multiple_of(pack) {
                     1.15
@@ -542,7 +555,7 @@ impl Arena {
                         2 => 0.47,
                         n => (0.60 / ((n - 1) as f32).sqrt()).max(0.26),
                     }
-                };
+                } / self.run.difficulty.arrival_rate;
             }
         }
         self.advance_support();
@@ -595,7 +608,7 @@ impl Arena {
         self.events.clear();
         self.rebase();
         self.trigger |= c.firing && self.run.phase == Phase::Combat;
-        self.accumulator += seconds.clamp(0., 0.12);
+        self.accumulator += seconds.clamp(0., 0.12) * self.run.difficulty.speed;
         while self.accumulator >= DT {
             self.accumulator -= DT;
             self.step(c);
@@ -632,7 +645,7 @@ impl Arena {
             }
             a.add_wave_enemy(p, a.foes.len());
         }
-        a.run.remaining = wave_size(wave).saturating_sub(a.foes.len());
+        a.run.remaining = a.run.wave_total().saturating_sub(a.foes.len());
         a
     }
 }

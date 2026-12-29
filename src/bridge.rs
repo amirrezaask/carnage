@@ -2,6 +2,7 @@
 //! buffer is valid until the next call into the module. JavaScript reacquires
 //! it each frame in case WebAssembly memory has grown.
 use crate::arena::{Arena, Controls, DT, Effect, Payload};
+use crate::difficulty::Difficulty;
 use crate::math::{V, v};
 use crate::run::{GUNS, Phase};
 use crate::street::{BLOCKS, CROSSING, SIZE, block, seed, style};
@@ -69,8 +70,8 @@ impl Session {
                 r.rounds[i] as f32,
                 g.capacity as f32,
                 r.price(i) as f32,
-                g.damage(l),
-                g.damage((l + 1).min(5)),
+                r.damage(i, l),
+                r.damage(i, (l + 1).min(5)),
                 g.pellets as f32,
                 g.reload,
                 g.tracer_width(l),
@@ -181,6 +182,34 @@ pub extern "C" fn carnage_block(x: i32, y: i32) -> *const f32 {
     })
 }
 
+// SAFETY: Numeric arguments only. The profile is copied once, at deployment.
+// No entry point can change its values while a run is in progress.
+#[unsafe(no_mangle)]
+pub extern "C" fn carnage_deploy(
+    seed: u32,
+    swarm: u32,
+    arrival: u32,
+    pace: u32,
+    health: u32,
+    taken: u32,
+    weapon: u32,
+    recharge: u32,
+    speed: u32,
+) -> bool {
+    let Some(settings) =
+        Difficulty::from_percent([swarm, arrival, pace, health, taken, weapon, recharge, speed])
+    else {
+        return false;
+    };
+    SESSION.with_borrow_mut(|s| {
+        if !matches!(s.game.run.phase, Phase::Dead | Phase::Title) {
+            return false;
+        }
+        s.game = Arena::with_difficulty(seed, settings);
+        true
+    })
+}
+
 // SAFETY: Names are unique in this standalone module and its exports use
 // only numeric arguments. The host never supplies an address.
 #[unsafe(no_mangle)]
@@ -213,10 +242,6 @@ pub extern "C" fn carnage_action(key: u32, arg: u32) -> bool {
         match key {
             0 => {
                 *a = Arena::title();
-                true
-            }
-            1 if matches!(a.run.phase, Phase::Dead | Phase::Title) => {
-                *a = Arena::new(arg);
                 true
             }
             2 => a.run.equip(arg as usize),

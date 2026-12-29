@@ -1,3 +1,5 @@
+import {duration,initial,valid} from './difficulty.js'
+
 export const TITLE = 0, COMBAT = 1, SHOP = 2, DEAD = 3
 export const HOME = 0, DEPLOY = 1, EQUIP = 2, RELOAD = 3, BUY = 4, NEXT = 5, AIRSTRIKE = 6, SHOCKWAVE = 7
 export const ACTOR_SIZE = 13, BOLT_SIZE = 6, EVENT_SIZE = 7
@@ -15,7 +17,7 @@ export const AUDIO = ['pistol','scatter','rifle','rotary','launch','lock','hit',
 // crossing is needed per frame, even when the arena is full.
 export async function createSimulation(bytes) {
   const {instance} = await WebAssembly.instantiate(bytes)
-  const {memory,carnage_frame:frame,carnage_action:action}=instance.exports
+  const {memory,carnage_frame:frame,carnage_action:command,carnage_deploy:deploy}=instance.exports
   const map=instance.exports.carnage_rules()
   const [air,shock,delay,interval,spacing,salvo,radius,size,cornerX,cornerY,blocks,fog]=new Float32Array(memory.buffer,map,12)
   const rules={air,shock,delay,interval,spacing,salvo,radius}
@@ -49,5 +51,12 @@ export async function createSimulation(bytes) {
     return result
   }
   tick()
-  return {state:result,city,rules,tick,action:(k,arg=0)=>Boolean(action(k,arg))}
+  function action(k,arg=0,values=initial){
+    if(k!==DEPLOY)return Boolean(command(k,arg))
+    if(!valid(values)||!deploy(arg,...values))return false
+    rules.air=duration(air,values[6])
+    rules.shock=duration(shock,values[6])
+    return true
+  }
+  return {state:result,city,rules,tick,action}
 }

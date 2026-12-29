@@ -244,6 +244,7 @@ impl Enemy {
         aim: V,
         pursuit: &Pursuit,
         straggler: bool,
+        pace: f32,
     ) -> Option<Attack> {
         use Kind::*;
         let gap = player - self.pos;
@@ -368,7 +369,7 @@ impl Enemy {
             } else {
                 self.kind.pace() * if self.frenzy > 0. { 1.25 } else { 1. }
             };
-            self.pos += travel * (DT * speed);
+            self.pos += travel * (DT * speed * pace);
         }
         self.stride = (self.stride + (self.pos - before).len() / self.kind.stride()).fract();
         None

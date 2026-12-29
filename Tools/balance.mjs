@@ -4,6 +4,10 @@ import {readFile} from 'node:fs/promises'
 import {createSimulation,COMBAT,SHOP,DEPLOY,EQUIP,BUY,NEXT,AIRSTRIKE,SHOCKWAVE,WEAPONS,ACTOR_SIZE} from '../web/runtime.js'
 import {playFrame} from '../web/review.js'
 
+import {initial,presets,nameOf} from '../web/difficulty.js'
+
+const tuning=process.argv.includes('--all-out')?initial:presets[1][1]
+console.log(nameOf(tuning))
 const wasm=await readFile(new URL('../dist/site/carnage.wasm',import.meta.url))
 const seeds=40, waves=14, hz=60
 const shotgun=1, rifle=2, minigun=3, launcher=4
@@ -83,7 +87,7 @@ async function trial(choose,groups=false,assist=false,dark=false){
   for(let seed=1;seed<=seeds;seed++){
     const sim=await createSimulation(wasm)
     const {state:s,action,tick}=sim
-    if(!action(DEPLOY,seed))throw Error('Failed to deploy')
+    if(!action(DEPLOY,seed,tuning))throw Error('Failed to deploy')
     tick()
     for(let i=0;i<waves;i++){
       if(i)shop(sim,choose(s.wave))
@@ -116,7 +120,12 @@ line('Wave',Array.from({length:waves},(_,i)=>i+1))
 line('Mixed',(await trial(progress(minigun))).clears)
 line('Mixed + support',(await trial(progress(minigun),false,true)).clears)
 line('Beam + support',(await trial(progress(minigun),false,true,true)).clears)
+// At 160% wave size even the first trip to the armory pays for a rifle.
+if(tuning===initial){
+  line('Rifle + support',(await trial(()=>rifle,false,true)).clears)
+  line('Rifle + beam',(await trial(()=>rifle,false,true,true)).clears)
+}
 for(const [slot,name] of WEAPONS.entries())line(name,(await trial(()=>slot)).clears)
 const pack=await trial(progress(launcher),true)
 line('Launcher groups',pack.clears)
-console.log('Group targeting, '+pack.launches+' rockets, '+(pack.kills/pack.launches).toFixed(2)+' kills per rocket')
+console.log(pack.launches?'Group targeting, '+pack.launches+' rockets, '+(pack.kills/pack.launches).toFixed(2)+' kills per rocket':'Group targeting, no launches')

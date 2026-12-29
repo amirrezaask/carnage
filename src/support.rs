@@ -1,5 +1,6 @@
 //! One charge per ability. Durations use fixed simulation ticks so the HUD can
 //! never show an ability as ready one frame before the simulation accepts it.
+use crate::difficulty::Difficulty;
 use crate::math::V;
 
 pub const AIR_SECONDS: u16 = 150;
@@ -35,11 +36,11 @@ impl Charge {
         }
     }
 
-    fn step(&mut self, seconds: u16) -> bool {
+    fn step(&mut self, ticks: u16) -> bool {
         match *self {
             Self::Ready => return false,
             Self::Queued => {
-                *self = Self::Cooling(seconds * TICKS_PER_SECOND);
+                *self = Self::Cooling(ticks);
                 return true;
             }
             Self::Cooling(1) => *self = Self::Ready,
@@ -48,10 +49,10 @@ impl Charge {
         false
     }
 
-    fn remaining(&self, seconds: u16) -> f32 {
+    fn remaining(&self, duration: u16) -> f32 {
         match *self {
             Self::Ready => 0.,
-            Self::Queued => f32::from(seconds),
+            Self::Queued => f32::from(duration) / f32::from(TICKS_PER_SECOND),
             Self::Cooling(ticks) => f32::from(ticks) / f32::from(TICKS_PER_SECOND),
         }
     }
@@ -64,8 +65,9 @@ struct Flight {
     dropped: u16,
 }
 
-#[derive(Default)]
 pub(crate) struct Support {
+    air_ticks: u16,
+    shock_ticks: u16,
     air: Charge,
     shock: Charge,
     flight: Option<Flight>,
@@ -78,6 +80,21 @@ pub(crate) struct Orders {
 }
 
 impl Support {
+    pub fn new(difficulty: Difficulty) -> Self {
+        // At the minimum 50% rate the longer charge is 36,000 ticks.
+        let ticks = |seconds: u16| {
+            let base = u32::from(seconds) * u32::from(TICKS_PER_SECOND);
+            ((base * 100 + difficulty.recharge / 2) / difficulty.recharge) as u16
+        };
+        Self {
+            air_ticks: ticks(AIR_SECONDS),
+            shock_ticks: ticks(SHOCK_SECONDS),
+            air: Charge::Ready,
+            shock: Charge::Ready,
+            flight: None,
+        }
+    }
+
     pub fn queue(&mut self, ability: Ability) -> bool {
         match ability {
             Ability::Airstrike => self.air.queue(),
@@ -87,8 +104,8 @@ impl Support {
 
     pub fn remaining(&self, ability: Ability) -> f32 {
         match ability {
-            Ability::Airstrike => self.air.remaining(AIR_SECONDS),
-            Ability::Shockwave => self.shock.remaining(SHOCK_SECONDS),
+            Ability::Airstrike => self.air.remaining(self.air_ticks),
+            Ability::Shockwave => self.shock.remaining(self.shock_ticks),
         }
     }
 
@@ -107,8 +124,8 @@ impl Support {
     }
 
     pub fn step(&mut self, origin: V, direction: V) -> Orders {
-        let called = self.air.step(AIR_SECONDS);
-        let shock = self.shock.step(SHOCK_SECONDS);
+        let called = self.air.step(self.air_ticks);
+        let shock = self.shock.step(self.shock_ticks);
         let mut impact = None;
         if called {
             self.flight = Some(Flight {

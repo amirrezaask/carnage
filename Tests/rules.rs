@@ -1,5 +1,6 @@
 use carnage::{
     arena::*,
+    difficulty::Difficulty,
     math::*,
     run::*,
     support::Ability::{Airstrike, Shockwave},
@@ -31,6 +32,55 @@ fn no_auto_fire_and_no_dropped_taps() {
         a.frame(DT, standby);
     }
     assert_eq!(a.run.rounds[0], 15);
+}
+
+#[test]
+fn tuned_enemy_stats_and_arrival_rate_are_independent() {
+    let make = |values| Arena::with_difficulty(11, Difficulty::from_percent(values).unwrap());
+    let mut standard = make([100; 8]);
+    let mut hard = make([160, 200, 150, 200, 125, 175, 250, 100]);
+    for a in [&mut standard, &mut hard] {
+        a.frame(DT, Controls::default());
+        assert_eq!(a.foes.len(), 3);
+    }
+    let before = hard.foes[0].pos;
+    assert_eq!(hard.foes[0].hp, standard.foes[0].hp * 2.);
+    assert!(hard.run.hit(28));
+    assert_eq!(hard.run.hp, 65);
+    assert_eq!(hard.run.shoot(), Some(63.));
+    for a in [&mut standard, &mut hard] {
+        a.frame(DT, Controls::default());
+    }
+    let faster = (before - hard.foes[0].pos).len();
+    let normal = standard.foes[0].pos;
+    standard.frame(DT, Controls::default());
+    assert!((faster / (standard.foes[0].pos - normal).len() - 1.5).abs() < 0.001);
+    for _ in 0..34 {
+        standard.frame(DT, Controls::default());
+        hard.frame(DT, Controls::default());
+    }
+    assert_eq!((standard.foes.len(), hard.foes.len()), (3, 4));
+    assert_eq!(hard.run.remaining + hard.foes.len(), 42);
+}
+
+#[test]
+fn custom_support_timers_are_exact_at_both_ends_of_the_range() {
+    for (rate, air, shock) in [(50, 300, 240), (250, 60, 48)] {
+        let d = Difficulty::from_percent([100, 100, 100, 100, 100, 100, rate, 100]).unwrap();
+        let mut a = Arena::with_difficulty(573, d);
+        a.run.remaining = 0;
+        assert!(a.call(Airstrike) && a.call(Shockwave));
+        a.frame(DT, Controls::default());
+        assert_eq!(a.recharge(Airstrike), air as f32);
+        assert_eq!(a.recharge(Shockwave), shock as f32);
+        assert!(a.depart());
+        a.run.remaining = 0;
+        for i in 1..=air * 120 {
+            a.frame(DT, Controls::default());
+            assert_eq!(a.recharge(Shockwave) == 0., i >= shock * 120);
+            assert_eq!(a.recharge(Airstrike) == 0., i == air * 120);
+        }
+    }
 }
 
 #[test]

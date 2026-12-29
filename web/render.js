@@ -92,6 +92,15 @@ export async function makeView(canvas,city,rules,progress) {
     renderer.setViewport(0,0,w,h)
     renderer.setClearColor(0x10151b,1)
     renderer.clear()
+    if(view.difficulty!=null&&w>880&&h>535){
+      const savedRank=preview.rank
+      const [monster,rank,scale]=[[1,1,1.08],[5,1,1.01],[9,2,1.22],[12,3,1.05],[2,3,.94]][view.difficulty]
+      preview.open(monster)
+      preview.rank=rank;preview.yaw=-2.09;preview.tilt=.086;preview.zoom=scale
+      preview.draw(renderer,w*.54,h*.083,w*.521,h*.97,.16*Math.sin(s.time*.47))
+      preview.rank=savedRank
+      return
+    }
     if(index>=0){
       preview.open(index)
       preview.draw(renderer,narrow?w*.04:w*.345,narrow?h*.44:h*.135,narrow?w*.92:w*.62,narrow?h*.445:h*.76,spin)

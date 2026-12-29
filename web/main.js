@@ -2,6 +2,7 @@ import {createSimulation,TITLE,COMBAT,SHOP,DEAD,HOME,DEPLOY,EQUIP,RELOAD,BUY,NEX
 import {binary} from './art.js'
 import {makeView} from './render.js'
 import {Sound} from './sound.js'
+import {panel,profile,recordKey,nameOf,clock,which} from './difficulty.js'
 
 const el=id=>document.getElementById(id)
 const labels=['Operator',...SPECIES,...WEAPONS]
@@ -33,7 +34,10 @@ const fmt=n=>String(n).padStart(2,'0')
 const money=n=>'$'+n.toLocaleString('en-US')
 function text(id,value){ const e=el(id),s=String(value);if(e.textContent!==s)e.textContent=s }
 function loadProgress(){
-  try{return JSON.parse(localStorage.getItem('carnage-2'))||{}}catch{return {}}
+  try{
+    const saved=JSON.parse(localStorage.getItem('carnage-2'))
+    return saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{}
+  }catch{return {}}
 }
 async function boot(){
   const canvas=el('world')
@@ -44,6 +48,8 @@ async function boot(){
   })
   const {state:s,tick,action}=sim
   const prefs=__REVIEW__?{}:loadProgress(),audio=new Sound()
+  let tuning=profile(prefs.difficulty)
+  const record=()=>prefs.runs?.[recordKey(tuning)]??(which(tuning)===1?prefs.best:null)
   audio.music=prefs.music??true;audio.effects=prefs.effects??true;view.lightning=prefs.light??true
   function save(){
     if(__REVIEW__)return
@@ -88,8 +94,29 @@ async function boot(){
     el(screen).hidden=true;screen=name;document.body.dataset.screen=name;el(screen).hidden=false
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
     el('sound').hidden=name!=='title'&&name!=='pause'
-    if(name==='title')text('personal',prefs.best?'Best run   /   Wave '+fmt(prefs.best.wave)+'   ·   '+prefs.best.kills+' kills':'')
+    if(name==='title'||name==='dead'){
+      const best=record()
+      text('personal',best?'Best run   /   Wave '+fmt(best.wave)+'   ·   '+best.kills+' kills':'')
+      for(const b of document.querySelectorAll('.difficulty-button b'))b.textContent=nameOf(tuning)
+    }
     lastUI=''
+  }
+  const menu=panel(el('difficulty'),model=>{
+    if(screen!=='difficulty')return
+    if(model){
+      tuning=model.values
+      prefs.difficulty=tuning
+      prefs.custom=model.custom
+      save()
+      audio.play('lock',.27,1.12)
+    }
+    view.difficulty=null
+    setScreen(s.phase===DEAD?'dead':'title')
+  },i=>{view.difficulty=i})
+  function settings(){
+    if(screen!=='title'&&screen!=='dead')return
+    setScreen('difficulty')
+    menu.open(tuning,prefs.custom)
   }
   const tiers=Array.from(el('tiers').children)
   function rank(n){
@@ -114,7 +141,7 @@ async function boot(){
     lastPhase=TITLE;setScreen('title')
   }
   function deploy(){
-    if(guide>=0||!action(DEPLOY,Math.floor(Math.random()*4294967296)))return
+    if(guide>=0||screen==='difficulty'||!action(DEPLOY,Math.floor(Math.random()*4294967296),tuning))return
     clearInput()
     view.cast.reset();tick();lastStickAim=null
     mouseX=innerWidth*.69;mouseY=innerHeight*.47
@@ -123,6 +150,9 @@ async function boot(){
   function pause(on){
     if(s.phase!==COMBAT)return
     paused=on
+    text('mode-label',nameOf(tuning))
+    text('air-duration',clock(sim.rules.air))
+    text('shock-duration',clock(sim.rules.shock))
     audio.setPaused(on)
     setScreen(paused?'pause':'combat')
     previous=performance.now()
@@ -147,7 +177,7 @@ async function boot(){
     }
   }
   const jobs={
-    start:deploy,home:returnHome,cast:()=>inspect(0),back:returnHome,
+    start:deploy,home:returnHome,cast:()=>inspect(0),back:returnHome,difficulty:settings,
     prev:()=>inspect(guide-1),forward:()=>inspect(guide+1),
     buy,next:nextWave,pause:()=>pause(true),resume:()=>pause(false),
     music:()=>{audio.music=!audio.music;refreshOptions()},
@@ -167,6 +197,13 @@ async function boot(){
     if(e.code==='Tab')return
     audio.start()
     if((e.code==='Enter'||e.code==='Space')&&e.target instanceof HTMLButtonElement &&e.target.matches(':focus-visible'))return
+    if(screen==='difficulty'){
+      if(e.repeat)return
+      if(e.code==='Escape')menu.cancel()
+      if(e.code==='Enter'||e.code==='NumpadEnter')menu.save()
+      return
+    }
+    if(e.code==='KeyD'&&!e.repeat&&(screen==='title'||screen==='dead'))return settings()
     if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
     if(e.repeat)return
     keys.add(e.code)
@@ -284,10 +321,15 @@ async function boot(){
     if(s.phase!==lastPhase){
       lastPhase=s.phase
       if(s.phase===SHOP){
-        slot=s.guns[1].level?s.slot:1;text('receipt','')
+        slot=s.guns[1].level||s.guns[2].level?s.slot:s.cash>=s.guns[2].price?2:1
+        text('receipt','')
         setScreen('shop')
       }else if(s.phase===DEAD){
-        if(!prefs.best||s.kills>prefs.best.kills){prefs.best={wave:s.wave,kills:s.kills};save()}
+        const best=record()
+        if(!best||s.kills>best.kills){
+          prefs.runs={...prefs.runs,[recordKey(tuning)]:{wave:s.wave,kills:s.kills}}
+          save()
+        }
         text('score','Wave '+fmt(s.wave)+'   /   '+s.kills+' kills   /   '+money(s.cash))
         setScreen('dead')
       }else setScreen(s.phase===TITLE?'title':'combat')
@@ -312,6 +354,8 @@ async function boot(){
       if(turn)spinOn=false
       if(spinOn)spin-=dt*.29
       view.preview.yaw+=turn*dt*1.95
+    } else if(screen==='difficulty'){
+      tick(dt)
     } else {
       const stick=sticks.stick
       const up=Number(keys.has('KeyW'))-Number(keys.has('KeyS'))-stick[1]

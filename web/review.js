@@ -151,8 +151,8 @@ async function checkNative(ctx,trial,send){
     await send({log:name+'   '+view.cast.visibleCount+' active on screen, '+view.cast.gore.visible+' recent, '+view.cast.gore.layer.total+' settled, '+view.cast.street.stains.count+' floor marks'})
   }
   await send({log:'Ready '+canvas.width+' × '+canvas.height+' / '+trial+' in '+Math.round(performance.now())+'ms'})
-  if(['phone','compact','landscape','desktop'].includes(trial)){
-    if(trial!=='desktop'){
+  if(['phone','compact','landscape','desktop','settings'].includes(trial)){
+    if(trial!=='desktop'&&trial!=='settings'){
       // Exercise the same coarse-pointer rules inside the native test window.
       for(const rule of document.styleSheets[0].cssRules){
         if(rule.media?.mediaText.includes('pointer: coarse')){
@@ -162,6 +162,36 @@ async function checkNative(ctx,trial,send){
     }
     step(0)
     await shot('title')
+    const open=()=>document.querySelector('#title .difficulty-button').click()
+    const inputs=[...document.querySelectorAll('#sliders input')]
+    const key=code=>window.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true}))
+    open();step(.05)
+    await shot('difficulty')
+    if(inputs.length!==8||document.getElementById('difficulty').hidden)throw Error('Missing difficulty menu')
+    for(const input of inputs){
+      const r=input.getBoundingClientRect()
+      if(r.width<50||!input.contains(document.elementFromPoint(r.x+r.width*.5,r.y+r.height*.5)))throw Error('Obstructed slider '+input.ariaLabel+' '+JSON.stringify(r))
+    }
+    inputs[0].value=210
+    inputs[0].dispatchEvent(new Event('input'))
+    document.querySelectorAll('#presets button')[1].click()
+    document.querySelectorAll('#presets button')[4].click()
+    if(inputs[0].valueAsNumber!==210)throw Error('Custom settings lost while previewing')
+    step(.1);await shot('custom')
+    key('Escape')
+    key('KeyD')
+    if(inputs[0].valueAsNumber!==160)throw Error('Cancel did not restore All out')
+    for(const [i,value] of [[0,210],[6,200]]){
+      inputs[i].value=value
+      inputs[i].dispatchEvent(new Event('input'))
+    }
+    document.getElementById('apply').click()
+    if(document.querySelector('#title .difficulty-button b').textContent!=='Custom')throw Error('Settings not applied')
+    ctx.deploy();step(.025,[0,0,1,1,false]);ctx.pause(true);key('KeyD')
+    if(sim.state.remaining!==55||sim.rules.air!==75||document.getElementById('pause').hidden)throw Error('Deployment did not lock')
+    await shot('locked')
+    returnHome()
+    if(trial==='settings')return
     inspect(SPECIES.indexOf('Shade')+1,3)
     step(0)
     await shot('guide')

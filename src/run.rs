@@ -1,3 +1,5 @@
+use crate::difficulty::Difficulty;
+
 #[derive(Clone, Copy)]
 pub struct Gun {
     pub cost: u32,
@@ -107,6 +109,7 @@ pub enum Phase {
 }
 
 pub struct Run {
+    pub(crate) difficulty: Difficulty,
     pub phase: Phase,
     pub wave: u32,
     pub remaining: usize,
@@ -123,10 +126,16 @@ pub struct Run {
 
 impl Default for Run {
     fn default() -> Self {
+        Self::new(Difficulty::default())
+    }
+}
+impl Run {
+    pub(crate) fn new(difficulty: Difficulty) -> Self {
         Self {
+            difficulty,
             phase: Phase::Combat,
             wave: 1,
-            remaining: wave_size(1),
+            remaining: difficulty.count(wave_size(1)),
             cash: 0,
             kills: 0,
             hp: 100,
@@ -138,8 +147,13 @@ impl Default for Run {
             protection: 0.,
         }
     }
-}
-impl Run {
+
+    pub(crate) fn wave_total(&self) -> usize {
+        self.difficulty.count(wave_size(self.wave))
+    }
+    pub(crate) fn damage(&self, slot: usize, level: u8) -> f32 {
+        GUNS[slot].damage(level) * self.difficulty.weapon_damage
+    }
     pub fn price(&self, slot: usize) -> u32 {
         let cost = GUNS[slot].cost;
         match self.level[slot] {
@@ -182,7 +196,7 @@ impl Run {
         }
         self.phase = Phase::Combat;
         self.wave += 1;
-        self.remaining = wave_size(self.wave);
+        self.remaining = self.wave_total();
         self.hp = 100.min(self.hp + 45);
         for (i, g) in GUNS.iter().enumerate() {
             if self.level[i] > 0 {
@@ -201,7 +215,7 @@ impl Run {
         if self.phase != Phase::Combat || self.protection > 0. {
             return false;
         }
-        self.hp = self.hp.saturating_sub(dmg);
+        self.hp = self.hp.saturating_sub(self.difficulty.incoming(dmg));
         self.protection = 0.43;
         if self.hp == 0 {
             self.phase = Phase::Dead;
@@ -240,6 +254,6 @@ impl Run {
         self.rounds[self.selected] -= 1;
         let g = GUNS[self.selected];
         self.cooldown = g.interval;
-        Some(g.damage(self.level[self.selected]))
+        Some(self.damage(self.selected, self.level[self.selected]))
     }
 }
