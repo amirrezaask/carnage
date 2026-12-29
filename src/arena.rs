@@ -1,4 +1,5 @@
 use crate::math::{Dice, V, v};
+use crate::pursuit::Pursuit;
 use crate::run::{GUNS, Phase, RIFLE, ROCKET, Run, SHOTGUN, wave_size};
 use crate::street::{BLOCKS, SIZE, Street};
 use crate::support::{Ability, SHOCK_RADIUS, Support, TICKS_PER_SECOND};
@@ -67,6 +68,7 @@ pub struct Arena {
     pub events: Vec<Effect>,
     support: Support,
     street: Street,
+    pursuit: Pursuit,
     dice: Dice,
     spawn_timer: f32,
     next_id: u32,
@@ -94,6 +96,7 @@ impl Arena {
             events: Vec::with_capacity(80),
             support: Support::default(),
             street: Street::new(),
+            pursuit: Pursuit::default(),
             dice: Dice::new(seed),
             spawn_timer: 0.,
             next_id: 1,
@@ -166,21 +169,23 @@ impl Arena {
         self.foes.push(e);
     }
 
-    fn spawn(&mut self, movement: V) {
-        // The first contacts arrive in sight. The rest enter from the dark
-        // streets around the operator, including after a long retreat.
+    fn spawn(&mut self) {
         let slot = wave_size(self.run.wave) - self.run.remaining;
-        let p = if self.run.wave == 1 && slot < 3 {
-            let (x, up) = [(2.7, 6.7), (-8.5, 3.1), (9., 4.8)][slot];
-            HOME + screen_space(x, up)
-        } else {
-            let angle = self.dice.range(0., std::f32::consts::TAU);
-            // With no boundary to turn the operator back, some of the pack
-            // must intercept the path ahead. Preserve approaches from all
-            // directions and keep arrivals beyond the lightning falloff.
-            let dir = (V::X.turn(angle) + movement.unit() * 0.22).unit();
-            self.player + dir * self.dice.range(30., 48.)
-        };
+        // All three scouts are present in the first playable frame.
+        if self.run.wave == 1 && slot == 0 {
+            for (i, (x, up)) in [(2.7, 6.7), (-8.5, 3.1), (9., 4.8)].into_iter().enumerate() {
+                self.add_wave_enemy(HOME + screen_space(x, up), i);
+                self.run.remaining -= 1;
+            }
+            return;
+        }
+        let p = self.pursuit.arrival(
+            &mut self.dice,
+            &self.street,
+            self.player,
+            slot,
+            self.weather.dark(),
+        );
         self.add_wave_enemy(p, slot);
         self.run.remaining -= 1;
     }
@@ -200,6 +205,7 @@ impl Arena {
             return false;
         }
         self.spawn_timer = 0.;
+        self.pursuit = Pursuit::default();
         self.webbed = 0.;
         self.trigger = false;
         true
@@ -291,30 +297,23 @@ impl Arena {
     }
 
     fn advance_enemies(&mut self) {
-        // Once the last pack deploys, prevent an entire group orbiting just
-        // outside the flashlight as the player circles the block.
-        let stragglers = self.run.remaining == 0
-            && (self.foes.len() <= 4
-                || self
-                    .foes
-                    .iter()
-                    .all(|e| (e.pos - self.player).sq() > 9.5 * 9.5));
+        self.pursuit.intercept(
+            &mut self.dice,
+            &self.street,
+            self.player,
+            &mut self.foes,
+            self.weather.dark() && !self.support.in_flight(),
+        );
+        let stragglers = self
+            .foes
+            .iter()
+            .all(|e| (e.pos - self.player).sq() > 8.5 * 8.5);
+        self.pursuit.hunt(self.player, &self.foes);
         let mut ruptured = false;
         for i in 0..self.foes.len() {
             let e = &mut self.foes[i];
-            // A pack left several streets behind cuts in ahead out of sight.
-            // Preserve identity, wounds, armor, kill count and bounty. No one
-            // has to backtrack through empty streets to finish a wave.
-            let lead = self.player - e.pos;
-            if lead.sq() > 58. * 58. {
-                let dir = lead.unit().turn(self.dice.range(-0.88, 0.88));
-                e.pos = self
-                    .street
-                    .slide(self.player + dir * self.dice.range(34., 42.), e.radius());
-                e.facing = dir * -1.;
-            }
             let from = e.pos;
-            let attack = e.advance(self.player, self.aim, stragglers);
+            let attack = e.advance(self.player, self.aim, &self.pursuit, stragglers);
             if e.rush <= 0. && e.stun <= 0. && e.pos != from {
                 e.pos = self.street.chase(from, e.pos, self.player, e.radius());
             }
@@ -516,6 +515,7 @@ impl Arena {
         self.player = self.street.slide(next, 0.36);
         self.street.follow(self.player);
         let delta = self.player - before;
+        self.pursuit.track(delta);
         if c.aim.sq() > 1e-5 {
             self.aim = c.aim.unit();
         }
@@ -527,15 +527,21 @@ impl Arena {
         if self.run.remaining > 0 && self.foes.len() < LIMIT {
             self.spawn_timer -= DT;
             if self.spawn_timer <= 0. {
-                self.spawn(delta);
+                self.spawn();
                 // Send reinforcements in packs instead of dumping the entire
                 // wave at the perimeter before the first engagement.
                 let deployed = wave_size(self.run.wave) - self.run.remaining;
                 let pack = 12 + self.run.wave.min(14) as usize;
                 self.spawn_timer = if deployed.is_multiple_of(pack) {
-                    2.25
+                    1.15
                 } else {
-                    (0.46 / self.run.wave as f32).clamp(0.105, 0.29)
+                    // Keep the first two waves within the rate the pistol and
+                    // pump gun can handle. Later packs close up as guns improve.
+                    match self.run.wave {
+                        1 => 0.43,
+                        2 => 0.47,
+                        n => (0.60 / ((n - 1) as f32).sqrt()).max(0.26),
+                    }
                 };
             }
         }

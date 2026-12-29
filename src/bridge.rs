@@ -151,6 +151,7 @@ pub extern "C" fn carnage_rules() -> *const f32 {
             CROSSING.x,
             CROSSING.y,
             BLOCKS as f32,
+            crate::pursuit::BLACKOUT,
         ]);
         s.data.as_ptr()
     })

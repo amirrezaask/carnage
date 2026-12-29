@@ -162,7 +162,7 @@ export function buildStreet(scene,art,renderer,city){
   scene.fog=new T.FogExp2(0x0d1822,.005)
   const wet={value:.78}
   const glow=softSpot()
-  const steam=vapor(scene,city.span),rain=shower(scene),shade=blackout(scene)
+  const steam=vapor(scene,city.span),rain=shower(scene),shade=blackout(scene,city.fog)
   const ambient=new T.HemisphereLight(0xbfd9fc,0x524138,.42)
   const key=new T.DirectionalLight(0xb3d6fd,.92)
   key.castShadow=true

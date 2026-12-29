@@ -34,6 +34,8 @@ AMIRREZA found long rests during a live wave, especially after running across th
 
 Measure the same 40 starts on each route with `node Tools/pressure.mjs`. On the 0.4.1 release, the median longest time with nothing inside nine metres was 10.27 seconds when running east with a pistol and 34.23 seconds when circling. Check that the first wave is still beatable with the starter weapon and rerun the paid progression tests. Improve the close lightning crack and give the thunder room to roll through the street, including under the metal score.
 
+In 0.4.2 normal fog is fully opaque at 14 metres. New arrivals start at least 4.5 metres beyond that limit, with extra room for projected heads and shadows. Repositioning only affects survivors at least 21.5 metres out and happens one at a time. It stops before lightning and resumes after the whole reveal. During a flash new arrivals enter beyond the 26-metre storm horizon. Airstrike targets stay in place until the last bomb falls. See the [seeded results](Swarm.md) for all six routes and the upgrade trials.
+
 ## Capture
 
 Check the production game, the offline file and the Mac bundle. AMIRREZA chose two cuts, a widescreen trailer and a short vertical teaser. Use actual Three.js scenes and combat, including travel through several streets, new monsters, the gunship, shockwave and a lightning reveal. Use the original Carnage score and effects. Finish on the title. Verify the exported picture and sound.

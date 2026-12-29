@@ -49,6 +49,7 @@ export class Sound {
     this.field.connect(this.fx)
     this.score=ctx.createGain()
     this.duck=ctx.createGain()
+    this.thunderDuck=ctx.createGain()
     const bus=ctx.createDynamicsCompressor()
     bus.threshold.value=-10
     bus.knee.value=9
@@ -59,7 +60,7 @@ export class Sound {
     master.gain.value=.52
     bus.connect(master).connect(ctx.destination)
     this.fx.connect(bus)
-    this.score.connect(this.duck).connect(bus)
+    this.score.connect(this.duck).connect(this.thunderDuck).connect(bus)
     this.barrel=ctx.createBiquadFilter()
     this.barrel.type='lowpass'
     this.barrel.frequency.value=5900
@@ -194,7 +195,17 @@ export class Sound {
     const strike=s.flash>0&&!this.flashing
     this.flashing=s.flash>0
     if(!this.ctx)return
-    if(strike&&this.effects&&s.phase===COMBAT)this.play('thunder',1.04)
+    if(strike&&this.effects&&s.phase===COMBAT){
+      this.play('thunder',1.24)
+      // Separate envelope so a burst of automatic fire can't cancel it.
+      // Leave directional monster cues and the player's weapon untouched.
+      if(this.music&&this.cache.thunder){
+        const now=this.now,gain=this.thunderDuck.gain
+        gain.cancelScheduledValues(now)
+        gain.setTargetAtTime(.48,now,.018)
+        gain.setTargetAtTime(1,now+.62,.54)
+      }
+    }
     if(s.phase===COMBAT&&this.effects)this.threats(s)
     if(this.storm&&Math.abs(this.lastRain-s.rain)>.01){
       this.lastRain=s.rain

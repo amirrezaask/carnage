@@ -4,7 +4,7 @@ import {TITLE} from './runtime.js'
 
 // Convert the orthographic view back to metres. The pool, beam and flash
 // keep the same reach when zooming or switching between portrait and desktop.
-export function blackout(scene){
+export function blackout(scene,fog){
   const u={
     windowSize:{value:new T.Vector2()},aim:{value:new T.Vector2()},strike:{value:0},
     pulse:{value:new T.Vector3()},title:{value:0},haze:{value:0},time:{value:0},
@@ -43,7 +43,7 @@ export function blackout(scene){
         vec3 air=vec3(.008,.015,.022)+vec3(.009,.014,.017)*haze+fringe;
         // Distant fog catches the same strike, even at maximum zoom-out.
         // Light the geometry through the flash so silhouettes remain legible.
-        float horizon=smoothstep(22.,26.,d);
+        float horizon=mix(smoothstep(10.75,${fog.toFixed(2)},d),smoothstep(22.,26.,d),max(title,strike));
         vec3 cloud=mix(air,vec3(.37,.47,.59),strike);
         vec3 rgb=mix(air*dark,cloud,horizon);
         float opacity=mix(dark,1.,horizon);

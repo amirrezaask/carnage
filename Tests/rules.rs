@@ -942,7 +942,7 @@ fn losing_a_pack_in_the_dark_preserves_its_injuries_and_rewards() {
     a.frame(DT, Controls::default());
     let e = &a.foes[0];
     assert_eq!((e.id, e.hp, e.rank()), (1, 13., Rank::Elite));
-    assert!(e.pos.x > 0. && e.pos.len() > 30. && e.pos.len() < 46.);
+    assert!(e.pos.x > 0. && (18.35..25.5).contains(&e.pos.len()));
     assert_eq!((a.run.remaining, a.run.kills, a.run.cash), (0, 0, 0));
 }
 
@@ -965,10 +965,103 @@ fn reinforcements_arrive_beyond_the_light_even_when_crossing_two_seams() {
         assert_eq!(a.origin(), [12, -12]);
         assert_eq!(a.foes.len(), 1);
         let gap = a.foes[0].pos - a.player;
-        assert!((26.0..52.).contains(&gap.len()));
+        assert!((18.35..31.).contains(&gap.len()));
         if gap.dot(direction) > 0. {
             front += 1;
         }
     }
     assert!(front > 256 && front < 500);
+}
+
+#[test]
+fn a_stationary_player_gets_a_surround_not_a_single_column() {
+    for seed in 1..=48 {
+        let mut a = Arena::new(7919 * seed);
+        a.run.wave = 4;
+        a.run.remaining = wave_size(4);
+        let mut sides = [0; 4];
+        let mut previous = 0;
+        for _ in 0..380 {
+            a.frame(DT, Controls::default());
+            if a.foes.len() > previous {
+                let gap = a.foes[previous].pos - a.player;
+                let q = usize::from(gap.x > 0.) + 2 * usize::from(gap.y > 0.);
+                sides[q] += 1;
+                assert!(gap.len() > 18.);
+                previous = a.foes.len();
+            }
+        }
+        assert!(
+            sides.iter().all(|n| *n > 0),
+            "seed {seed} approached from {sides:?}"
+        );
+    }
+}
+
+#[test]
+fn lightning_holds_the_pursuit_in_place_and_pushes_new_arrivals_beyond_view() {
+    let mut a = encounter(Kind::Brute, -64., Rank::Elite);
+    a.run.wave = 2;
+    a.run.remaining = wave_size(2) - 1;
+    while a.weather.flash == 0. {
+        a.weather.advance(DT);
+    }
+    let mut count = 1;
+    for _ in 0..158 {
+        let old = a.foes[0].pos;
+        a.frame(DT, Controls::default());
+        assert!((a.foes[0].pos - old).len() < 0.06);
+        for e in &a.foes[count..] {
+            assert!((e.pos - a.player).len() > 30.);
+        }
+        count = a.foes.len();
+    }
+    assert!(count >= 3);
+    for _ in 0..30 {
+        a.frame(DT, Controls::default());
+    }
+    assert!(a.foes[0].pos.x > 0.);
+}
+
+#[test]
+fn an_airstrike_keeps_its_targets_until_the_last_impact() {
+    let mut a = encounter(Kind::Brute, -58., Rank::Elite);
+    assert!(a.call(Airstrike));
+    for _ in 0..184 {
+        a.frame(DT, Controls::default());
+        assert!(a.foes[0].pos.x < -48.);
+    }
+    for _ in 0..10 {
+        a.frame(DT, Controls::default());
+    }
+    assert!(a.foes[0].pos.x > 0.);
+}
+
+#[test]
+fn running_without_firing_no_longer_solves_the_whole_wave() {
+    for seed in 1..=8 {
+        for path in 0..3 {
+            let mut a = Arena::new(seed * 7919);
+            for frame in 0..1800 {
+                let movement = match path {
+                    0 => V::X,
+                    1 => V::X.turn(a.time * 0.35),
+                    _ if frame % 360 < 210 => V::X,
+                    _ => V::ZERO,
+                };
+                a.frame(
+                    1. / 30.,
+                    Controls {
+                        movement,
+                        ..Default::default()
+                    },
+                );
+                assert_eq!(a.run.remaining + a.foes.len(), wave_size(1));
+                if a.run.phase == Phase::Dead {
+                    break;
+                }
+            }
+            assert_eq!(a.run.phase, Phase::Dead, "seed {seed}, path {path}");
+        }
+    }
 }

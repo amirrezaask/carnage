@@ -33,4 +33,4 @@ Blackout adds two original Sound cues for the gunship flyover and the shockwave.
 
 The Hound, Weaver, Husk and Shade have four original Sound warning calls. Each was edited for attack timing and mixed down to mono at 32 kHz. Web Audio places the call to the left or right of the operator in camera space.
 
-A separate original thunderclap was made for Mercer Street with Sound. The processed 32 kHz stereo cue preserves the sharp attack and rolling reflections. Combat triggers it once at the start of each lightning flash.
+The Mercer Street thunderclap layers three original Sound recordings. An electrical snap, a pair of offset building reflections and a continuous thunder roll play as one 6.25-second stereo cue. The music dips briefly at the start of the flash. Gunfire and monster warnings stay at their normal level.

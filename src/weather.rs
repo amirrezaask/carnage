@@ -24,10 +24,15 @@ impl Weather {
             flash: 0.,
             change: 14.,
             strike: 4.,
-            flash_age: 1.,
+            flash_age: 1.5,
             dice: Dice::new(seed ^ 0x9df6_29db),
         }
     }
+    // Keep routes fixed during a reveal, with a buffer on either side.
+    pub(crate) fn dark(&self) -> bool {
+        self.flash_age >= 1.4 && (self.sky != 3 || self.strike > 0.4)
+    }
+
     pub fn advance(&mut self, dt: f32) {
         self.change -= dt;
         if self.change <= 0. {
@@ -40,7 +45,7 @@ impl Weather {
         self.rain += ([0., 0.23, 0.78, 1.][self.sky] - self.rain) * blend;
         self.mist += ([1., 0.50, 0.26, 0.45][self.sky] - self.mist) * blend;
         self.wind += (self.target_wind - self.wind) * blend;
-        self.flash_age = (self.flash_age + dt).min(1.);
+        self.flash_age = (self.flash_age + dt).min(1.5);
         self.strike -= dt;
         if self.sky == 3 && self.strike <= 0. {
             self.flash_age = 0.;

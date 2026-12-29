@@ -1,5 +1,6 @@
 use crate::arena::DT;
 use crate::math::V;
+use crate::pursuit::Pursuit;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
@@ -237,7 +238,13 @@ impl Enemy {
 
     /// Leaps, charges and projectiles lock their bearing at the warning.
     /// Hounds track the operator through a shorter sprint.
-    pub(crate) fn advance(&mut self, player: V, aim: V, straggler: bool) -> Option<Attack> {
+    pub(crate) fn advance(
+        &mut self,
+        player: V,
+        aim: V,
+        pursuit: &Pursuit,
+        straggler: bool,
+    ) -> Option<Attack> {
         use Kind::*;
         let gap = player - self.pos;
         let distance = gap.len();
@@ -290,7 +297,15 @@ impl Enemy {
             }
             self.facing = gap.unit();
             let flank = if self.id.is_multiple_of(2) { 1. } else { -1. };
-            let mut travel = self.facing;
+            // Lead moving targets on the approach. At close range, and for
+            // all aimed warnings and attacks, use the actual player position.
+            let hunting = pursuit.hunter == Some(self.id);
+            let lead = if hunting || straggler || self.id.is_multiple_of(3) {
+                ((distance - 4.) * 0.24).clamp(0., 1.7)
+            } else {
+                0.
+            };
+            let mut travel = (gap + pursuit.velocity * lead).unit();
             if self.attack <= 0. {
                 match self.kind {
                     Hound if (2.1..9.).contains(&distance) => {
@@ -332,18 +347,24 @@ impl Enemy {
                 Stalker if (3.4..13.).contains(&distance) && (!straggler || distance < 8.5) => {
                     // Converge obliquely so the pack splits around the player.
                     travel = self.facing.turn(flank * 0.68);
-                    self.facing = travel;
                 }
                 _ if distance <= self.radius() => return None,
                 _ => {}
             }
+            self.facing = travel;
             // A lone heavy otherwise trails a circling operator indefinitely,
             // just outside the closest zoom and even outside shotgun range.
-            let lit = self.kind == Shade && distance < 11. && self.facing.dot(aim) < -0.934;
+            let lit = self.kind == Shade && distance < 11. && gap.dot(aim) < -0.934 * distance;
             let speed = if lit {
                 0.62
-            } else if straggler && distance > 9.5 {
-                self.kind.pace().max(4.8)
+            } else if hunting {
+                6.4 + (distance * 0.22).min(2.6)
+            } else if straggler && distance > 8.5 {
+                if gap.dot(pursuit.velocity) > 0. {
+                    7. + ((distance - 8.5) * 0.45).min(3.)
+                } else {
+                    4.8
+                }
             } else {
                 self.kind.pace() * if self.frenzy > 0. { 1.25 } else { 1. }
             };

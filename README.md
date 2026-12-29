@@ -36,6 +36,10 @@ Both support abilities start ready. They recharge during combat and carry their 
 
 Press C at the title to open the field guide. Use the arrow keys to browse. Select a monster and press 1, 2 or 3 for bare, plated or elite. Drag to turn it, use the wheel to zoom and press Space to toggle rotation. Plates appear in wave 3 and helmets in wave 7. Debris and blood stay on the street until the run ends.
 
+## Stay ahead of the pack
+
+Watch the side streets when you run. Some creatures cut across your route and a Runner can break away from the pack behind you. If you leave a group far behind, its survivors can rejoin the chase through other streets. They keep their wounds and broken armor. The armory stays safe until you start the next wave.
+
 ## Find your way back
 
 Mercer Street runs through A01. Read the weathered address in the middle of a crossing. Columns run from 01 through 12 and rows run from A through L. On a straight road the city comes back around after 288 metres, roughly 51 seconds of running. Follow the tram rails or look for the emergency entrance and the subway signs. Your old footprints, broken plates and bodies will still be there.
@@ -50,13 +54,13 @@ Mercer Street runs through A01. Read the weathered address in the middle of a cr
 
 ## Verify
 
-`cargo test` runs the Rust rules. `npm test` builds the review version, exercises the WebAssembly interface, replays a wave and checks long-run effects. `npm run dev -- --review` serves the review build. Append `?trial=wave` to replay the first wave and open the armory or `?trial=swarm` for a 240-creature test. Release builds exclude these fixtures. To compare weapon progression with the release simulation, run `npm run build` then `node Tools/balance.mjs`.
+`cargo test` runs the Rust rules. `npm test` builds the review version, exercises the WebAssembly interface, replays a wave and checks long-run effects. `npm run dev -- --review` serves the review build. Append `?trial=wave` to replay the first wave and open the armory or `?trial=swarm` for a 240-creature test. Release builds exclude these fixtures. To compare weapon progression with the release simulation, run `npm run build` then `node Tools/balance.mjs`. Use `node Tools/pressure.mjs` to measure downtime on six routes with the same 40 seeds.
 
 For native testing use `npm run mac -- review`, then `python3 Tools/guard.py dist/qa/Carnage.app/Contents/MacOS/Carnage stills` for game frames in `dist/checks`. Other review modes include the following.
 
 | Mode | Checks |
 | --- | --- |
-| `thunder` | 8.6-second stereo combat clip with a one-second strike and a check of the lit frame count |
+| `thunder` | 10.5-second stereo combat clip with a one-second strike and a check of the lit frame count |
 | `blackout`, `support` | Opposite aim directions, lightning on and off, gunship trajectory, shockwave and recharge |
 | `armor`, `arrivals` | All 36 fittings or one sheet for the four new creatures |
 | `compact`, `phone`, `landscape`, `desktop` | Layout and support button hit targets in WebKit |

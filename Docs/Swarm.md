@@ -2,7 +2,7 @@
 
 ## Surviving Mercer Street
 
-Each kill pays $10. Wave 1 leaves $260, enough for a $180 pump shotgun with $80 to spare. The armory replenishes every owned magazine and restores up to 45 health when you leave. Wrecks and occupied lots block movement. Keep firing as a pack splits around the obstacle. If you outrun a pack by several blocks, surviving attackers can catch up from a side street. They keep any damage you dealt.
+Each kill pays $10. Wave 1 leaves $260, enough for a $180 pump shotgun with $80 to spare. The armory replenishes every owned magazine and restores up to 45 health when you leave. Wrecks and occupied lots block movement. Keep firing as a pack splits around the obstacle. If you outrun a pack, surviving attackers can cut in from side streets. They keep any damage you dealt.
 
 | Wave | Enemies | First encounter | Response |
 | ---: | ---: | --- | --- |
@@ -15,7 +15,7 @@ Each kill pays $10. Wave 1 leaves $260, enough for a $180 pump shotgun with $80 
 | 7 | 134 | Bellower and elites | Kill the howler early. A howl speeds up nearby allies by 25% for 2.4 seconds. |
 | 10 | 188 | All twelve species | Draw enemies into a line before calling in support. |
 
-Waves add 18 enemies each, up from 14. They arrive in packs with a 2.25-second break between packs. At most 320 can be alive at once. All twelve species have three ranks. Plated enemies carry a breastplate. Elites also have a helmet with a red visor. Each piece absorbs 34 damage on light creatures, 52 on Ravagers and Shades and 74 on Brutes and Bellowers. The helmet comes off first. Excess damage carries through to the next piece or the body.
+Waves add 18 enemies each, up from 14. The gap between packs is 1.15 seconds. The first three scouts are present at deployment. Reinforcements arrive from eight directions with extra interceptions ahead of a moving player. A Runner can break into a sprint if the whole pack falls behind. At most 320 can be alive at once. All twelve species have three ranks. Plated enemies carry a breastplate. Elites also have a helmet with a red visor. Each piece absorbs 34 damage on light creatures, 52 on Ravagers and Shades and 74 on Brutes and Bellowers. The helmet comes off first. Excess damage carries through to the next piece or the body.
 
 ## Support
 
@@ -44,19 +44,34 @@ Build with `npm run build` and run `node Tools/balance.mjs`. Each plan starts wi
 
 | Loadout | Cleared wave 4 | Cleared wave 7 | Cleared wave 10 |
 | --- | ---: | ---: | ---: |
-| Shotgun → rifle → minigun | 39 | 33 | 11 |
-| Same with automatic support | 39 | 35 | 20 |
-| Same with support and limited sight | 32 | 17 | 2 |
-| Pistol | 21 | 0 | 0 |
-| Pump shotgun | 35 | 1 | 0 |
-| Assault rifle | 34 | 31 | 2 |
-| Minigun | 37 | 35 | 21 |
-| Rocket launcher | 30 | 4 | 0 |
-| Shotgun → rifle → launcher, targeting groups | 39 | 1 | 0 |
+| Shotgun → rifle → minigun | 30 | 21 | 4 |
+| Same with automatic support | 31 | 23 | 3 |
+| Same with support and limited sight | 17 | 2 | 0 |
+| Pistol | 0 | 0 | 0 |
+| Pump shotgun | 1 | 0 | 0 |
+| Assault rifle | 26 | 24 | 5 |
+| Minigun | 7 | 6 | 1 |
+| Rocket launcher | 2 | 0 | 0 |
+| Shotgun → rifle → launcher, targeting groups | 30 | 0 | 0 |
 
-Single-weapon plans prioritize upgrades on that gun. The two heavy plans buy a shotgun first while saving. The mixed plans use the shotgun on wave 2, the rifle on waves 3 and 4 and buy the heavy as soon as funds allow afterward. The final plan targets groups near the player. It averaged 3.06 kills per rocket over 1,951 launches. Switch to sustained gunfire against scattered enemies.
+Single-weapon plans prioritize upgrades on that gun. The two heavy plans buy a shotgun first while saving. The mixed plans use the shotgun on wave 2, the rifle on waves 3 and 4 and buy the heavy as soon as funds allow afterward. The final plan targets groups near the player. It averaged 2.48 kills per rocket over 655 launches. Switch to sustained gunfire against scattered enemies.
 
-The support controller uses E with five nearby threats, or three while webbed. It calls Q when it sees eight lined up. Those fixed triggers spend a charge even if the group could fall to gunfire, so the results vary by wave. Only the limited-sight run restricts targeting to a small pool, a sweeping beam and brief lightning flashes. All 40 of those runs cleared the first wave. The open routes give more room to kite. With the one-second lightning reveal, 32 limited-sight runs cleared wave 4 and two cleared wave 10. On the first Blackout street 27 cleared wave 4 and zero cleared wave 10.
+The support controller uses E with five nearby threats, or three while webbed. It calls Q when it sees eight lined up. Those fixed triggers spend a charge even if the group could fall to gunfire, so the results vary by wave. Only the limited-sight run restricts targeting to a small pool, a sweeping beam and brief lightning flashes. All 40 of those runs cleared the first wave. With the new pursuit rules, 17 limited-sight runs cleared wave 4, down from 32 on the first city loop. Two reached the end of wave 7. These are fixed controller inputs, so use them to compare builds, not to predict human success rates.
+
+## Can you outrun a wave?
+
+Run `node Tools/pressure.mjs` after building the release game. The controller tries six routes on wave 1 and fires the starter pistol at the nearest enemy inside nine metres. Each cell below shows the median of the single longest gap in each of 40 runs. A gap means there is no living attacker inside that distance. The timer stops on death, entering the armory or after one minute.
+
+| Route | Original city loop | Current pursuit |
+| --- | ---: | ---: |
+| Hold position | 7.80 s | 2.10 s |
+| Run east | 10.27 s | 1.67 s |
+| Run west | 10.63 s | 1.53 s |
+| Run and stop | 8.37 s | 1.40 s |
+| Double back | 3.57 s | 1.33 s |
+| Circle | 34.23 s | 1.17 s |
+
+On all five moving routes, the scripted pistol cleared all 40 starts per route. Running the same routes without firing ended in death every time. The pistol hit its target as soon as the weapon was ready, even outside the light.
 
 ## Remains
 

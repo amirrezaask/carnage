@@ -518,12 +518,14 @@ async function travel({sim,view,step},send){
 }
 
 async function lightning({view,sim,audio,step},send){
-  const frames=258,fps=30,rate=48000
+  const frames=315,fps=30,rate=48000
   const ctx=new OfflineAudioContext(2,rate*frames/fps,rate)
   let clock=0,start=-1,stop=-1
   Object.defineProperty(audio,'now',{get:()=>clock})
   audio.music=false;audio.effects=true
   await audio.connect(ctx)
+  audio.score.gain.cancelScheduledValues(0)
+  audio.score.gain.value=0
   if(!audio.cache.thunder)throw Error('Missing thunder')
   sim.action(DEPLOY,1803)
   const s=sim.tick()
@@ -533,6 +535,7 @@ async function lightning({view,sim,audio,step},send){
   for(let i=0;i<frames;i++){
     clock=i/fps
     const input=playFrame(s,75)
+    if(i>=108&&i<154)input[4]=false
     if(!input[4]){
       const angle=Math.sin(i*.031)*1.31
       input[2]=6*Math.cos(angle);input[3]=6*Math.sin(angle)

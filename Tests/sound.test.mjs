@@ -67,3 +67,17 @@ test('thunder follows each combat flash once, even if a frame skips the peak',()
   frame(1);frame(.98);frame(0)
   assert.deepEqual(heard,['thunder','thunder'])
 })
+
+test('thunder makes room in the score and keeps the weapons on their own envelope',()=>{
+  const sound=new Sound(),music=[]
+  sound.ctx={currentTime:3}
+  sound.phase=COMBAT
+  sound.cache.thunder={}
+  sound.play=()=>{}
+  sound.thunderDuck={gain:{
+    cancelScheduledValues:t=>music.push(t),
+    setTargetAtTime:(v,t,tau)=>music.push([v,t,tau])
+  }}
+  for(const flash of [1,.88,.42,0])sound.mix({phase:COMBAT,flash,actorsAt:0,boltsAt:0})
+  assert.deepEqual(music,[3,[.48,3,.018],[1,3.62,.54]])
+})

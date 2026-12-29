@@ -17,9 +17,9 @@ export async function createSimulation(bytes) {
   const {instance} = await WebAssembly.instantiate(bytes)
   const {memory,carnage_frame:frame,carnage_action:action}=instance.exports
   const map=instance.exports.carnage_rules()
-  const [air,shock,delay,interval,spacing,salvo,radius,size,cornerX,cornerY,blocks]=new Float32Array(memory.buffer,map,11)
+  const [air,shock,delay,interval,spacing,salvo,radius,size,cornerX,cornerY,blocks,fog]=new Float32Array(memory.buffer,map,12)
   const rules={air,shock,delay,interval,spacing,salvo,radius}
-  const city={size,cornerX,cornerY,blocks,span:size*blocks,block(i,j){
+  const city={size,cornerX,cornerY,blocks,fog,span:size*blocks,block(i,j){
     const data=new Float32Array(memory.buffer,instance.exports.carnage_block(i,j),18)
     const [seed,style,mask]=data
     const sites=Array.from({length:5},(_,k)=>mask&(1<<k)?Array.from(data.subarray(3+3*k,6+3*k)):null)

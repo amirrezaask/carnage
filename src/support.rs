@@ -96,6 +96,10 @@ impl Support {
         self.flight = None;
     }
 
+    pub fn in_flight(&self) -> bool {
+        self.flight.is_some()
+    }
+
     pub fn rebase(&mut self, delta: V) {
         if let Some(run) = &mut self.flight {
             run.origin -= delta;
