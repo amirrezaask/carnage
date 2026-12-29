@@ -57,6 +57,23 @@ export function brush(seed,mode){
 
 const stainTint=[new T.Color(1,0,0),new T.Color(0,1,0)]
 const stamp=new T.Object3D()
+function sole(){
+  return paint(128,c=>{
+    const random=rand(432)
+    c.fillStyle='#bbbbbb'
+    c.beginPath()
+    c.roundRect(11,25,32,78,11)
+    c.roundRect(42,19,70,90,[10,32,32,10])
+    c.fill()
+    c.globalCompositeOperation='destination-out'
+    c.lineWidth=5
+    c.strokeStyle='white'
+    for(let i=3;i<123;i+=13){
+      c.beginPath();c.moveTo(i,8);c.lineTo(i+12,64);c.lineTo(i,120);c.stroke()
+    }
+    for(let i=0;i<80;i++)c.fillRect(128*random(),128*random(),3+6*random(),7*random())
+  })
+}
 // Render each impact once into a world-space mask. The cost of the ground
 // pass stays constant as the number of kills in a run grows.
 export class Stains {
@@ -68,9 +85,9 @@ export class Stains {
     const size=Math.min(renderer.capabilities.maxTextureSize,window.innerWidth<760?2048:4096)
     this.target=new T.WebGLRenderTarget(size,size,{depthBuffer:false,stencilBuffer:false})
     this.texture=this.target.texture
-    this.brushes=Array.from({length:6},(_,i)=>{
+    this.brushes=Array.from({length:7},(_,i)=>{
       const material=new T.MeshBasicMaterial({
-        map:brush(i*77+16,i<3?'pool':'jet'),
+        map:i===6?sole():brush(i*77+16,i<3?'pool':'jet'),
         depthTest:false,depthWrite:false,transparent:true,toneMapped:false
       })
       return new Batch(this.scene,new T.Mesh(new T.PlaneGeometry(1,1),material),768,false)
@@ -84,11 +101,14 @@ export class Stains {
     this.count=0
   }
   add(x,y,a,w,h,acid,seed,pool=false){
+    this.mark((pool?0:3)+seed%3,x,y,a,w,h,acid)
+  }
+  mark(index,x,y,a,w,h,acid){
     stamp.position.set(x,y,0)
     stamp.rotation.z=a
     stamp.scale.set(w,h,1)
     stamp.updateMatrix()
-    this.brushes[(pool?0:3)+seed%3].add(stamp.matrix,stainTint[+acid])
+    this.brushes[index].add(stamp.matrix,stainTint[+acid])
     this.count++
     this.dirty=true
   }

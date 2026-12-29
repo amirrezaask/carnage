@@ -33,7 +33,7 @@ export class Cast {
     this.muzzle=batch(art.Muzzle,2)
     this.shells=batch(art.Case,180)
     this.gore=new Gore((source,n)=>batch(typeof source==='string'?art[source]:source,n),yard.stains)
-    this.shadow=batch(solid(plane,{map:yard.glow,color:0x030308,transparent:true,opacity:.93,depthWrite:false}),1100)
+    this.shadow=batch(solid(plane,{map:yard.glow,color:0x030308,transparent:true,opacity:.93,depthWrite:false}),2750)
     this.ammo=batch(new T.Mesh(ball,new T.MeshStandardMaterial({
       color:0x9aca31,emissive:0x58730c,emissiveIntensity:.75,roughness:.17
     })),1280)
@@ -73,7 +73,7 @@ export class Cast {
           this.traces.push({x,y,t,height,width,dx:dx-x,dy:dy-y,life:gun===3?.081:gun===2?.094:.119})
         }
       }else if(what===1||what===2){
-        this.gore.impact(x,y,t,yaw,gun,kind,what===1)
+        this.gore.impact(x,y,t,yaw,gun,kind,what===1,false,state.guns[gun].level)
         if(!hit){audio.play('hit',what===1?1.39:.72,what===1?.94:1.13);hit=true}
       }else if(what===3){this.hot.push({x,y,t});audio.play('thump',1.31,.78);this.kick=1.2}
       else if(what===4)this.gore.impact(x,y,t,0,0,2,false,true)
@@ -164,6 +164,7 @@ export class Cast {
       if(beam)this.spark.add(beam)
     }
     this.gore.draw(time,inSight,this.shadow)
+    this.gore.footsteps(s)
     for(const c of this.cases){
       const dt=Math.min(.77,time-c.t)
       this.shells.add(pose(c.x+1.56*Math.cos(c.a)*dt,c.y+1.56*Math.sin(c.a)*dt,

@@ -1,9 +1,9 @@
 import {build} from 'esbuild'
 import {execFileSync} from 'node:child_process'
-import {mkdir,readFile,copyFile,writeFile,stat} from 'node:fs/promises'
+import {mkdir,readFile,copyFile,writeFile,stat,readdir,unlink} from 'node:fs/promises'
 import {constants} from 'node:fs'
 import {fileURLToPath} from 'node:url'
-import {CAST,SPECIES,AUDIO} from '../web/runtime.js'
+import {MODELS as glbs,AUDIO} from '../web/runtime.js'
 
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const review=process.argv.includes('--review')
@@ -13,11 +13,12 @@ const copy=(from,to)=>copyFile(from,destination+'/'+to,constants.COPYFILE_FICLON
 const read=p=>readFile(p,'utf8')
 await mkdir(destination+'/art',{recursive:true})
 await mkdir(destination+'/audio',{recursive:true})
-const glbs=[...CAST,...['Operator',...SPECIES].map(n=>n+'Motion'),
-  'Deck','Turbine','Pipe','WorkLight','DepotCrate','Zone','Drain','Pool','Ichor','Muzzle','Case','Jaw','Foreleg','Spark']
 const files=glbs.map(n=>'Intermediate/Exchange/'+n+'.glb')
 const modified=async file=>(await stat(file).catch(()=>null))?.mtimeMs??0
 const sources=['cast.py','pose.py','venom.py','impacts.py','model.py','props.py','model.sh'].map(p=>'Tools/'+p)
+for(const name of await readdir('Art',{recursive:true})){
+  if(/\.(glb|png|jpg|exr)$/.test(name))sources.push('Art/'+name)
+}
 const latest=Math.max(...await Promise.all(sources.map(modified)))
 if(Math.min(...await Promise.all(files.map(modified)))<latest){
   run('python3','Tools/guard.py','bash','Tools/model.sh')
@@ -25,11 +26,18 @@ if(Math.min(...await Promise.all(files.map(modified)))<latest){
 run('python3','Tools/check_art.py')
 run('cargo','build','--release','--locked','--target','wasm32-unknown-unknown',...(review?['--features','review']:[]))
 await copy('target/wasm32-unknown-unknown/release/carnage.wasm','carnage.wasm')
+// Older builds may have baked separate gore meshes or used different cues.
+// Keep retired files out of the signed app and the inline HTML export.
+for(const [folder,keep] of [['art',glbs.map(n=>n+'.glb')],['audio',AUDIO]]){
+  const dir=destination+'/'+folder
+  for(const name of await readdir(dir)){
+    if(/\.(glb|mp3|wav)$/.test(name)&&!keep.includes(name))await unlink(dir+'/'+name)
+  }
+}
 await Promise.all(files.map((file,i)=>copy(file,'art/'+glbs[i]+'.glb')))
 for(const name of AUDIO)await copy('Art/Audio/'+name,'audio/'+name)
 await writeFile(destination+'/CREDITS.md',[
   await read('Art/Cast/CREDITS.md'),await read('Art/README.md'),
-  '# Audio\n\nOriginal music, weather and effects generated for Carnage with Sound.\n',
   '# Three.js\n',await read('node_modules/three/LICENSE')
 ].join('\n'))
 await build({entryPoints:['web/main.js'],bundle:true,format:'iife',target:'safari17',

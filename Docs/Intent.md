@@ -4,7 +4,7 @@ Build an original single-player isometric shooter on AMIRREZA’s M5 Pro Mac. Us
 
 Preserve the original dark industrial concept. One broad open facility yard, wet concrete, drains, amber lamps, exposed turbines, pipes and steam. Use irregular transitions between fog, showers, downpours and thunderstorms. Maintain readable player and enemy silhouettes through rain.
 
-A tactical soldier faces escalating waves of biological mutants. WASD movement, manual mouse aim and fire, no dash. Kill rewards pay for weapons and upgrades between waves. Keep a minimal combat HUD, rotating armory previews, optional dark electronic music and independent effects.
+A tactical soldier faces escalating waves of biological mutants. WASD movement, manual mouse aim and fire, no dash. Kill rewards pay for weapons and upgrades between waves. Keep a minimal combat HUD, rotating armory previews, optional music and independent effects.
 
 Five weapons cover the pistol, shotgun, assault rifle, minigun and launcher. The four enemy roles are runner, brute, spitter and leaper. Leave a trail of blood, remains, alien fluid and weapon-dependent damage. Bound the effects cost. Profile a late wave with at least 200 visible attackers at 1080p on the M5 Pro before claiming 60 FPS.
 

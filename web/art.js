@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {CAST,SPECIES} from './runtime.js'
+import {MODELS,SPECIES} from './runtime.js'
 
 export async function binary(path) {
   // A standalone HTML export stores the identical release bytes inline.
@@ -31,8 +31,7 @@ export const meshes=object=>{
 
 export async function loadArt(progress) {
   const loader=new GLTFLoader()
-  const items=['Deck','Turbine','Drain','Zone','Pipe','WorkLight','DepotCrate','Muzzle','Case','Jaw','Foreleg','Pool','Ichor','Spark',
-    ...CAST,...['Operator',...SPECIES].map(name=>name+'Motion')]
+  const items=MODELS
   const art={}
   let next=0,done=0
   async function load() {
@@ -71,6 +70,22 @@ export async function loadArt(progress) {
     }
   }
   await Promise.all([load(),load(),load()])
+  for(const name of SPECIES){
+    const skin=new Map(meshes(art[name]).map(m=>['Reuse_'+name+'_'+m.material.name,m.material]))
+    for(let i=0;i<3;i++){
+      const key=name+'_Part'+i
+      const section=art.Remains.getObjectByName(key)
+      if(!section)throw Error('Missing '+key)
+      for(const m of meshes(section)){
+        if(!m.material.name.startsWith('Reuse_'))continue
+        const mat=skin.get(m.material.name)
+        if(!mat)throw Error('Missing hide '+m.material.name)
+        m.material=mat
+      }
+      art[key]=section
+    }
+  }
+  for(let i=0;i<4;i++)art['Viscera'+i]=art.Remains.getObjectByName('Viscera'+i)
   return art
 }
 

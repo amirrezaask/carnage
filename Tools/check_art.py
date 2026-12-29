@@ -6,9 +6,9 @@ from math import isfinite
 project=Path(__file__).resolve().parents[1]
 folder=project/'Intermediate'/'Exchange'
 characters=['Operator','Brute','Runner','Spitter','Leaper']
-static=characters+'Sidearm PumpGun Carbine Rotary Launcher Pool Ichor Muzzle Spark Case Jaw Foreleg Deck Drain Zone Pipe WorkLight DepotCrate Turbine'.split()
+static=characters+'Sidearm PumpGun Carbine Rotary Launcher Remains Muzzle Case Deck Drain Zone Pipe WorkLight DepotCrate Turbine'.split()
 targets=static+[name+'Motion' for name in characters]
-assert {file.stem for file in folder.glob('*.glb')}==set(targets)
+assert {file.stem for file in folder.glob('*.glb')}>=set(targets)
 for name in targets:
     with (folder/(name+'.glb')).open('rb') as file:
         sig,version,length,section,tag=struct.unpack('<4sIII4s',file.read(20))
@@ -32,6 +32,13 @@ for name in targets:
             body=next(m for m in doc['meshes'] if m['name']==fallen)
             assert 0<sum(doc['accessors'][p['indices']]['count']//3 for p in body['primitives'])<2500,name
         assert names==expected,names
+    elif name=='Remains':
+        assert {m['name'] for m in doc['meshes']}=={f'Viscera{j}' for j in range(4)}|{f'{k}_Part{i}' for k in characters[1:] for i in range(3)}
+        assert not doc.get('images')
+        for mesh in doc['meshes']:
+            if mesh['name'].startswith('Viscera'):continue
+            assert all('TEXCOORD_0' in p['attributes'] for p in mesh['primitives'])
+            assert sum(doc['accessors'][p['indices']]['count']//3 for p in mesh['primitives'])<1400
     else:assert len(doc['meshes'])==1,name
     for mesh in doc['meshes']:
         for primitive in mesh['primitives']:

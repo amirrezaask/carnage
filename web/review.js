@@ -1,6 +1,7 @@
 // Imported only by the review build. Use real inputs and progression for
 // the armory replay, so this also exercises the Rust/JS event boundary.
 import {ACTOR_SIZE,COMBAT,DEPLOY,EQUIP} from './runtime.js'
+import {rand} from './art.js'
 
 export function playFrame(s){
   let nearest=Infinity,nx=0,ny=0
@@ -71,7 +72,7 @@ async function checkNative(ctx,trial,send){
     await send({log:name+'   '+view.cast.visibleCount+' active on screen, '+view.cast.gore.visible+' nearby bodies, '+view.cast.yard.stains.count+' floor marks'})
   }
   await send({log:'Ready '+canvas.width+' × '+canvas.height+' / '+trial})
-  if(trial==='perf')return benchmark(ctx,send)
+  if(trial==='perf'||trial==='stress')return benchmark(ctx,send,trial==='stress')
   step(1/30)
   await shot('yard')
   if(trial==='quick')return
@@ -106,23 +107,37 @@ async function checkNative(ctx,trial,send){
   }
 }
 
-async function benchmark({sim,view,step},send){
+async function benchmark({sim,view,step},send,remains){
   view.zoom=view.target=31.5
   sim.action(102)
+  if(remains){
+    const r=rand(671)
+    const g=view.cast.gore
+    for(let i=0;i<320;i++){
+      g.impact(6+22*r(),6+22*r(),-2,r()*Math.PI*2,i%5,i%4,true,false,5)
+      if(i%20===19){
+        g.draw(0,()=>false)
+        view.cast.yard.stains.flush()
+      }
+    }
+  }
   const stats=[],warm=30
   let previous=0
   for(let i=0;i<180+warm;i++){
-    const now=await frame()
+    await frame()
+    const now=performance.now()
     if(i===warm)sim.action(102)
     step(1/60,[0,0,1,0,true])
     if(i>=warm){
       const {triangles,calls}=view.renderer.info.render
-      stats.push({dt:now-previous,n:view.cast.visibleCount,triangles,calls})
+      stats.push({dt:now-previous,n:view.cast.visibleCount,triangles,calls,cpu:performance.now()-now})
     }
     previous=now
   }
   const mean=k=>Math.round(stats.reduce((a,s)=>a+s[k],0)/stats.length*100)/100
-  await send({log:JSON.stringify({frames:stats.length,fps:1000/mean('dt'),
+  const slow=stats.flatMap(({dt,cpu},i)=>dt>29?[[i,Math.round(dt),Math.round(cpu)]]:[])
+  await send({log:JSON.stringify({frames:stats.length,fps:1000/mean('dt'),nearbyRemains:view.cast.gore.visible,
+    slowFrames:slow.length,examples:slow.slice(0,8),meanSubmit:mean('cpu'),
     p95:stats.map(s=>s.dt).sort((a,b)=>a-b)[Math.floor(stats.length*.95)],meanVisible:mean('n'),
     minVisible:Math.min(...stats.map(s=>s.n)),meanTriangles:mean('triangles'),meanCalls:mean('calls')})})
 }

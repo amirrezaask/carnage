@@ -44,3 +44,20 @@ test('bodies outlive a whole swarm, with a fixed memory ceiling',()=>{
   assert.equal(gore.husks.length,0)
   assert.equal(marks.length,0)
 })
+
+test('rockets split all four species and walking through blood leaves a short trail',()=>{
+  const {gore}=scene()
+  const prints=[]
+  gore.ground.mark=(...args)=>prints.push(args)
+  for(let k=0;k<4;k++){
+    gore.impact(k*2,0,1,0,4,k,true,false,5)
+    assert.equal(gore.husks[k].parts.filter(p=>!p.organ).length,3)
+  }
+  gore.draw(1.14,()=>true)
+  gore.draw(2.5,()=>true)
+  assert.ok(gore.husks.every(h=>h.parts.every(p=>p.settled)))
+  for(let i=0;i<15;i++)gore.footsteps({moving:true,x:0,y:i-1,gait:(i%2)*.5})
+  assert.equal(prints.length,8)
+  gore.reset()
+  assert.equal(gore.boots,0)
+})

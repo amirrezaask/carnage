@@ -72,6 +72,8 @@ final class Game: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         view.navigationDelegate = self
         window.contentView = view
         #if REVIEW
+        window.ignoresMouseEvents = true
+        window.alphaValue = 0.06
         window.orderFrontRegardless()
         #else
         window.makeKeyAndOrderFront(nil)

@@ -25,7 +25,7 @@ final class Review: NSObject, WKScriptMessageHandlerWithReply {
         guard message.frameInfo.isMainFrame, let item = message.body as? [String: String],
               let view = message.webView else { replyHandler(nil, "Invalid request"); return }
         if let log = item["log"] {
-            print(log)
+            print(log, view.window?.occlusionState.contains(.visible) == true ? "visible" : "covered")
             fflush(stdout)
             replyHandler(true, nil)
             return
