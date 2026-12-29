@@ -1,0 +1,10 @@
+.worktrees/
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vscode/
+*.xcworkspace/
+*.xcodeproj/
+.DS_Store
+*.blend[0-9]*
