@@ -18,9 +18,10 @@ case "${1:-play}" in
     build|play|editor|import) ;;
     *) echo "Use build, import, play or editor" >&2; exit 2 ;;
 esac
-bash "$build" CarnageEditor Mac Development -Project="$project" -MaxParallelActions=4 -WaitMutex
+python3 Tools/guard.py bash "$build" CarnageEditor Mac Development -Project="$project" -MaxParallelActions=4 -WaitMutex
 case "${1:-play}" in
-    import) exec "$editor" "$project" -run=pythonscript -script="$PWD/Tools/import_assets.py" -unattended -nullrhi -nosound -stdout ;;
+    import) python3 Tools/check_art.py
+        exec python3 Tools/guard.py "$editor" "$project" -run=pythonscript -script="$PWD/Tools/import_assets.py" -unattended -nullrhi -nosound -stdout ;;
     play) exec "$editor" "$project" -game -windowed -ResX=1600 -ResY=900 ;;
     editor) exec "$editor" "$project" ;;
 esac

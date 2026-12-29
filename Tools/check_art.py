@@ -1,0 +1,33 @@
+"""Verify the Blender → Unreal exchange without launching Unreal."""
+import json,struct,wave
+from pathlib import Path
+from math import isfinite
+
+project=Path(__file__).resolve().parents[1]
+folder=project/'Intermediate'/'Exchange'
+characters=['Operator','Brute','Runner','Spitter','Leaper']
+static=characters+'Sidearm PumpGun Carbine Rotary Launcher Pool Ichor Muzzle Spark Case Jaw Foreleg Deck Drain Zone Pipe WorkLight DepotCrate Turbine'.split()
+targets=static+[name+'Motion' for name in characters]
+assert {file.stem for file in folder.glob('*.glb')}==set(targets)
+for name in targets:
+    with (folder/(name+'.glb')).open('rb') as file:
+        sig,version,length,section,tag=struct.unpack('<4sIII4s',file.read(20))
+        assert (sig,version,tag)==(b'glTF',2,b'JSON')
+        doc=json.loads(file.read(section))
+        file.seek(0,2)
+        assert file.tell()==length
+    assert all('uri' not in image for image in doc.get('images',[])),name
+    if name.endswith('Motion'):
+        assert len(doc['meshes'])==12,name
+        names={mesh['name'] for mesh in doc['meshes']}
+        assert names=={f'{name[:-6]}_Stride{i:02}' for i in range(12)},names
+    else:assert len(doc['meshes'])==1,name
+    for mesh in doc['meshes']:
+        for primitive in mesh['primitives']:
+            pos=doc['accessors'][primitive['attributes']['POSITION']]
+            assert pos['count']>0 and all(isfinite(x) and abs(x)<10 for x in pos['max']+pos['min']),name
+            assert 'material' in primitive,name
+for cue in ['storm','pulse','shot','pump','snarl','hit','thump']:
+    with wave.open(str(project/'Art'/'Audio'/(cue+'.wav'))) as f:
+        assert f.getsampwidth()==2 and f.getnframes()>8000
+print(f'{len(static)} props and characters, 60 stride poses, 7 sound cues verified')

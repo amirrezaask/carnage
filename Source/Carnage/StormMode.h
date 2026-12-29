@@ -25,7 +25,13 @@ class CARNAGE_API AStormMode : public AGameModeBase
 
     Night::Arena Field{42};
     int32 Highlight = 1;
-    float Zoom = 3400;
+    float Zoom = 3150;
+    bool MusicOn = true;
+    bool bReadyScreen = true;
+    bool bSuspended = false;
+    bool bLightning = true;
+    float NoticeTime = 0;
+    FString Notice;
 
   private:
     UPROPERTY()
@@ -45,10 +51,12 @@ class CARNAGE_API AStormMode : public AGameModeBase
     TObjectPtr<UAudioComponent> Music;
     UPROPERTY()
     TArray<TObjectPtr<USoundWave>> Effects;
-    bool MusicOn = true;
+
     bool bWalking = false;
     float FootCycle = 0;
     void ResetRun();
+    void Stage(int Count);
+    void HandleShop(APlayerController *PC);
     void BuildYard();
     void DrawWorld();
     void DrawImpacts();

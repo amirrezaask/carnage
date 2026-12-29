@@ -17,6 +17,8 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace
@@ -98,6 +100,7 @@ void AStormMode::BeginPlay()
 {
     Super::BeginPlay();
     ResetRun();
+    Stage(FParse::Param(FCommandLine::Get(), TEXT("CarnageCrowd")) ? 200 : 42);
     auto *World = GetWorld();
     View = World->SpawnActor<ACameraActor>(At(Field.player, 80) - Angle.Vector() * 4600, Angle);
     auto *Camera = View->GetCameraComponent();
@@ -217,6 +220,75 @@ void AStormMode::BuildYard()
     }
 }
 
+void AStormMode::Stage(int Count)
+{
+    // Attract screen uses the combat meshes, with no simulation or damage.
+    FRandomStream Random(713);
+    Field.aim = {.38f, -.93f};
+    Field.run.selected = 2;
+    for (int I = 0; I < Count * 30 && int(Field.foes.size()) < Count; ++I)
+    {
+        const float A = Random.FRandRange(-PI, PI);
+        const float R = Random.FRandRange(Count > 100 ? 350 : 650, 1500);
+        const auto Point = Night::Point{R, 0}.turn(A);
+        if (FMath::Abs(Point.y + Point.x) > 1450 || FMath::Max(Point.x, Point.y) > 1020)
+            continue;
+        if (Count < 100 && Point.x < -225 && Point.y < -140)
+            continue;
+        const auto Position = Field.player + Point;
+        const auto Type = Random.FRand() < .64f ? Night::Kind::Runner : Night::Kind(Random.RandRange(1, 3));
+        Night::Mutant Unit{Position, Type, 100};
+        bool Clear = true;
+        for (const auto &Existing : Field.foes)
+            if ((Existing.pos - Position).length() < (Count > 100 ? 75 : 124))
+            {
+                Clear = false;
+                break;
+            }
+        if (!Clear)
+            continue;
+        Unit.stride = Random.FRand();
+        Field.foes.push_back(Unit);
+    }
+    UE_LOG(LogTemp, Display, TEXT("Carnage stage: %d creatures"), int(Field.foes.size()));
+}
+
+void AStormMode::HandleShop(APlayerController *PC)
+{
+    auto &Run = Field.run;
+    bool Buy = PC->WasInputKeyJustPressed(EKeys::Enter);
+    bool Next = PC->WasInputKeyJustPressed(EKeys::SpaceBar);
+    float X = 0, Y = 0;
+    if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(X, Y))
+    {
+        int32 W = 0, H = 0;
+        PC->GetViewportSize(W, H);
+        const float S = FMath::Max(.01f, FMath::Min(W / 1280.f, H / 720.f));
+        const float U = (X - W * .5f) / S + 355;
+        const float V = (Y - H * .5f) / S + 123;
+        const int Row = FMath::FloorToInt((V - 79) / 62);
+        if (U >= -12 && U <= 723 && Row >= 0 && Row < 5)
+        {
+            Highlight = Row;
+            Run.equip(Row);
+            Buy = U >= 480;
+        }
+        Next = U > 390 && U < 740 && V > 410 && V < 467;
+    }
+    if (Buy)
+    {
+        const bool Maxed = Run.level[Highlight] >= 5;
+        const bool Bought = Run.purchase(Highlight);
+        Notice = Bought ? TEXT("Equipped") : Maxed ? TEXT("Fully upgraded") : TEXT("Insufficient funds");
+        NoticeTime = 1.4f;
+    }
+    if (Next)
+    {
+        Run.next();
+        NoticeTime = 0;
+    }
+}
+
 void AStormMode::Tick(float Seconds)
 {
     Super::Tick(Seconds);
@@ -226,6 +298,37 @@ void AStormMode::Tick(float Seconds)
     auto Press = [PC](FKey Key) { return PC->WasInputKeyJustPressed(Key); };
     auto Held = [PC](FKey Key) { return PC->IsInputKeyDown(Key); };
     auto &Run = Field.run;
+    if (Press(EKeys::M))
+    {
+        MusicOn = !MusicOn;
+        if (Music)
+            Music->SetPaused(!MusicOn);
+    }
+    if (Press(EKeys::L))
+        bLightning = !bLightning;
+    if (Press(EKeys::P) && !bReadyScreen && Run.phase == Night::Phase::Combat)
+        bSuspended = !bSuspended;
+    if (bSuspended)
+        return;
+    if (bReadyScreen)
+    {
+        if (Press(EKeys::Enter) || Press(EKeys::LeftMouseButton))
+        {
+            bReadyScreen = false;
+            ResetRun();
+        }
+        else
+        {
+            Field.weather.tick(Seconds);
+            Mist->GetComponent()->SetFogDensity(Field.weather.fog);
+            Moon->GetLightComponent()->SetIntensity(2.f + (bLightning ? Field.weather.flash * 18 : 0));
+            for (auto &E : Field.foes)
+                E.stride = FMath::Fmod(E.stride + Seconds * .28f, 1.f);
+            DrawWorld();
+            return;
+        }
+    }
+    NoticeTime -= Seconds;
     const FKey Numbers[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five};
     for (int I = 0; I < 5; ++I)
         if (Press(Numbers[I]))
@@ -234,12 +337,7 @@ void AStormMode::Tick(float Seconds)
             Run.equip(I);
         }
     if (Run.phase == Night::Phase::Shop)
-    {
-        if (Press(EKeys::Enter))
-            Run.purchase(Highlight);
-        if (Press(EKeys::SpaceBar))
-            Run.next();
-    }
+        HandleShop(PC);
     else if (Run.phase == Night::Phase::Dead)
     {
         if (Press(EKeys::Enter))
@@ -258,12 +356,6 @@ void AStormMode::Tick(float Seconds)
     {
         const auto Aim = Origin + Ray * ((80 - Origin.Z) / Ray.Z);
         Facing = {float(Aim.X) - Field.player.x, float(Aim.Y) - Field.player.y};
-    }
-    if (Press(EKeys::M))
-    {
-        MusicOn = !MusicOn;
-        if (Music)
-            Music->SetPaused(!MusicOn);
     }
     const int PreviousKills = Run.kills, PreviousHp = Run.hp, PreviousRounds = Run.rounds[Run.selected];
     const auto BeforeMove = Field.player;
@@ -296,7 +388,8 @@ void AStormMode::Tick(float Seconds)
     if (RainLoop)
         RainLoop->SetVolumeMultiplier(.025f + .55f * Field.weather.rain);
     View->SetActorLocation(At(Field.player, 80) - Angle.Vector() * 4600);
-    Moon->GetLightComponent()->SetIntensity(2.6f - Field.weather.rain + Field.weather.flash * 18);
+    Moon->GetLightComponent()->SetIntensity(2.6f - Field.weather.rain +
+                                            (bLightning ? Field.weather.flash * 18 : 0));
     Mist->GetComponent()->SetFogDensity(Field.weather.fog);
     Gunlight->SetActorLocation(At(Field.player + Field.aim * 100, 118));
     Gunlight->GetLightComponent()->SetIntensity(Field.traces.empty() ? 0 : 4800);
@@ -454,7 +547,24 @@ void AStormHUD::DrawHUD()
         float Y = FMath::Frac(Time * Speed + I * .61803f) * H;
         float X = FMath::Frac(I * .38197f + Time * .053f + Y / H * (.04f + F.weather.wind * .1f)) * W;
         DrawLine(X, Y, X + (.8f + F.weather.wind * 3) * S, Y + (9 + I % 11) * S,
-                 {.57f, .74f, .85f, .1f + F.weather.flash * .35f}, S);
+                 {.57f, .74f, .85f, .1f + (Mode->bLightning ? F.weather.flash * .35f : 0.f)}, S);
+    }
+    if (Mode->bReadyScreen || Mode->bSuspended)
+    {
+        const float X = 48 * S;
+        const float Y = H - 218 * S;
+        DrawRect({.004f, .007f, .009f, .75f}, 0, Y - 18 * S, 553 * S, 236 * S);
+        DrawRect(Amber, X, Y + 8 * S, 31 * S, 4 * S);
+        TextAt(TEXT("06    /    TURBINE YARD"), X + 45 * S, Y, .72f, Amber);
+        TextAt(Mode->bReadyScreen ? TEXT("CARNAGE") : TEXT("PAUSED"), X, Y + 27 * S, 2.38f, White);
+        TextAt(Mode->bReadyScreen ? TEXT("ENTER    Start wave 01") : TEXT("P    Resume"), X, Y + 99 * S, .95f,
+               Amber);
+        TextAt(TEXT("WASD   Move     Mouse   Aim / fire     R   Reload"), X, Y + 142 * S, .67f, White);
+        TextAt(FString::Printf(TEXT("M   Music %s      L   Lightning %s      P   Pause"),
+                               Mode->MusicOn ? TEXT("on") : TEXT("off"),
+                               Mode->bLightning ? TEXT("on") : TEXT("off")),
+               X, Y + 171 * S, .67f, White);
+        return;
     }
     if (Run.phase == Night::Phase::Combat)
     {
@@ -499,6 +609,8 @@ void AStormHUD::DrawHUD()
                                      Run.price(I)),
                Left + 492 * S, Y, .85f, Run.cash >= Run.price(I) ? Amber : White);
     }
+    if (Mode->NoticeTime > 0)
+        TextAt(Mode->Notice, Left + 290 * S, Top + 10 * S, .78f, Amber);
     TextAt(TEXT("1-5   Select       ENTER   Buy or upgrade       SPACE   Next wave"), Left, Top + 428 * S,
            .8f, White);
 }

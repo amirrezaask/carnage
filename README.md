@@ -15,6 +15,9 @@ From the repository root, use `Tools/test.sh` for the portable C++ simulation ch
 
 | Key | Action |
 | --- | --- |
+| Enter or click | Start the first wave |
+| P | Pause or resume |
+| L | Toggle lightning flashes |
 | WASD | Move relative to the screen |
 | Mouse and left button | Aim and fire |
 | Mouse wheel | Zoom without changing angle |
@@ -29,6 +32,6 @@ From the repository root, use `Tools/test.sh` for the portable C++ simulation ch
 - Source/Carnage/Run.h contains wave rules, weapon economy, ammunition and weather.
 - Source/Carnage/Arena.h simulates enemies, movement, projectiles, impacts and combat.
 - Source/Carnage/StormMode.cpp connects the simulation to Unreal input, rendering, audio and HUD.
-- Art/Cast contains the attributed original meshes, rigs and clips. Tools/cast.py normalizes the source units and poses.
+- Art/Cast contains the attributed original meshes, rigs and clips. Tools/cast.py normalizes scale and samples twelve stride poses from each skeleton. Rebuild exchange files with Tools/model.sh and validate them with python3 Tools/check_art.py.
 - Tools/model.py builds the industrial bays, drainage strips and marked concrete and assembles the licensed props.
 - Art/Audio holds the original audio generated for Carnage with Sound.
