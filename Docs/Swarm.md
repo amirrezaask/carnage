@@ -46,7 +46,7 @@ Build with `npm run build` and run `node Tools/balance.mjs`. Each plan starts wi
 | --- | ---: | ---: | ---: |
 | Shotgun → rifle → minigun | 39 | 33 | 11 |
 | Same with automatic support | 39 | 35 | 20 |
-| Same with support and limited sight | 27 | 19 | 5 |
+| Same with support and limited sight | 32 | 17 | 2 |
 | Pistol | 21 | 0 | 0 |
 | Pump shotgun | 35 | 1 | 0 |
 | Assault rifle | 34 | 31 | 2 |
@@ -56,7 +56,7 @@ Build with `npm run build` and run `node Tools/balance.mjs`. Each plan starts wi
 
 Single-weapon plans prioritize upgrades on that gun. The two heavy plans buy a shotgun first while saving. The mixed plans use the shotgun on wave 2, the rifle on waves 3 and 4 and buy the heavy as soon as funds allow afterward. The final plan targets groups near the player. It averaged 3.06 kills per rocket over 1,951 launches. Switch to sustained gunfire against scattered enemies.
 
-The support controller uses E with five nearby threats, or three while webbed. It calls Q when it sees eight lined up. Those fixed triggers spend a charge even if the group could fall to gunfire, so the results vary by wave. Only the limited-sight run restricts targeting to a small pool, a sweeping beam and brief lightning flashes. All 40 of those runs cleared the first wave. The open routes give more room to kite. With limited visibility, 27 runs cleared wave 4 in both versions. Five cleared wave 10 in the city, up from zero on the earlier street.
+The support controller uses E with five nearby threats, or three while webbed. It calls Q when it sees eight lined up. Those fixed triggers spend a charge even if the group could fall to gunfire, so the results vary by wave. Only the limited-sight run restricts targeting to a small pool, a sweeping beam and brief lightning flashes. All 40 of those runs cleared the first wave. The open routes give more room to kite. With the one-second lightning reveal, 32 limited-sight runs cleared wave 4 and two cleared wave 10. On the first Blackout street 27 cleared wave 4 and zero cleared wave 10.
 
 ## Remains
 

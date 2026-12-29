@@ -32,3 +32,5 @@ Turbine Yard is an original 102.4-second instrumental metal cue generated for Ca
 Blackout adds two original Sound cues for the gunship flyover and the shockwave. Both are high-pass filtered, levelled and resampled to stereo 32 kHz for the effects bus.
 
 The Hound, Weaver, Husk and Shade have four original Sound warning calls. Each was edited for attack timing and mixed down to mono at 32 kHz. Web Audio places the call to the left or right of the operator in camera space.
+
+A separate original thunderclap was made for Mercer Street with Sound. The processed 32 kHz stereo cue preserves the sharp attack and rolling reflections. Combat triggers it once at the start of each lightning flash.

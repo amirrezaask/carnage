@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Sound} from '../web/sound.js'
-import {ACTOR_SIZE,AUDIO,SPECIES} from '../web/runtime.js'
+import {ACTOR_SIZE,AUDIO,SPECIES,COMBAT,TITLE} from '../web/runtime.js'
 
 function actor(name,id,x,y,windup=0,stun=0){
   const row=Array(ACTOR_SIZE).fill(0)
@@ -45,4 +45,25 @@ test('crowds share a warning, with no late echo when the gate expires',()=>{
   frame(.95)
   frame(1.2,...pack)
   assert.equal(heard.length,2)
+})
+
+test('thunder follows each combat flash once, even if a frame skips the peak',()=>{
+  const audio=new Sound(),heard=[]
+  audio.ctx={currentTime:0}
+  audio.music=false
+  audio.scoreMix=()=>{}
+  audio.play=(name,gain)=>{assert.ok(gain>0);heard.push(name)}
+  const frame=(flash,phase=COMBAT)=>audio.mix({phase,flash,raw:[],actorsAt:0,boltsAt:0})
+  assert.ok(AUDIO.includes('thunder.wav'))
+  frame(1,TITLE);frame(0)
+  assert.deepEqual(heard,[])
+  frame(.91);frame(.88);frame(.42);frame(.1);frame(0)
+  assert.deepEqual(heard,['thunder'])
+  audio.effects=false
+  frame(1);frame(.95)
+  audio.effects=true
+  frame(.42);frame(0)
+  assert.deepEqual(heard,['thunder'])
+  frame(1);frame(.98);frame(0)
+  assert.deepEqual(heard,['thunder','thunder'])
 })

@@ -187,6 +187,7 @@ async function checkNative(ctx,trial,send){
     return
   }
   if(trial==='travel')return travel(ctx,send)
+  if(trial==='thunder')return lightning(ctx,send)
   if(trial==='loop')return lap(ctx,shot,send)
   if(trial==='survey')return survey(ctx,shot)
   if(trial==='clip'||trial==='mix')return record(ctx,send,trial==='clip')
@@ -514,4 +515,35 @@ async function travel({sim,view,step},send){
   const quantile=(a,q)=>a.sort((a,b)=>a-b)[Math.floor((a.length-1)*q)]
   await send({log:JSON.stringify({frames:dt.length,fps:dt.length*1000/dt.reduce((a,b)=>a+b),p95:quantile(dt,.95),
     max:quantile(dt,1),shift,slow:slow.slice(0,10),changes:near.length,median:quantile(cpu,.5),worstSubmit:quantile(cpu,1),crossings:near})})
+}
+
+async function lightning({view,sim,audio,step},send){
+  const frames=258,fps=30,rate=48000
+  const ctx=new OfflineAudioContext(2,rate*frames/fps,rate)
+  let clock=0,start=-1,stop=-1
+  Object.defineProperty(audio,'now',{get:()=>clock})
+  audio.music=false;audio.effects=true
+  await audio.connect(ctx)
+  if(!audio.cache.thunder)throw Error('Missing thunder')
+  sim.action(DEPLOY,1803)
+  const s=sim.tick()
+  view.zoom=view.target=27
+  step(0)
+  Math.random=rand(178)
+  for(let i=0;i<frames;i++){
+    clock=i/fps
+    const input=playFrame(s,75)
+    if(!input[4]){
+      const angle=Math.sin(i*.031)*1.31
+      input[2]=6*Math.cos(angle);input[3]=6*Math.sin(angle)
+    }
+    step(1/fps,[0,0,...input.slice(2)])
+    if(s.flash>0&&start<0)start=i
+    if(s.flash===0&&start>=0&&stop<0)stop=i
+    await send({shot:'frame'+String(i).padStart(4,'0'),format:'jpg'})
+    if(s.phase!==COMBAT)throw Error('Weather preview left combat')
+  }
+  await send({log:'Illuminated frames '+start+' to '+(stop-1)+', total '+(stop-start)})
+  if(start<0||stop-start!==fps)throw Error('Unexpected flash duration')
+  await send({track:encodeWave(await ctx.startRendering())})
 }

@@ -30,6 +30,8 @@ Open [the local game](http://127.0.0.1:4173/). Press Enter to deploy. This game 
 | Pause, music, sound effects, lightning | P or Escape, M, F, L |
 | Select, buy or upgrade, start next wave | 1–5, Enter, Space in the armory |
 
+During thunderstorms the whole visible street lights up for a second. A close crack of thunder rolls away between the buildings. L switches the flashes off or on. F controls effects, including thunder.
+
 Both support abilities start ready. They recharge during combat and carry their progress into the next wave. Touch controls use the left stick to move and the right stick to aim and shoot. Tap a support icon to activate it.
 
 Press C at the title to open the field guide. Use the arrow keys to browse. Select a monster and press 1, 2 or 3 for bare, plated or elite. Drag to turn it, use the wheel to zoom and press Space to toggle rotation. Plates appear in wave 3 and helmets in wave 7. Debris and blood stay on the street until the run ends.
@@ -54,6 +56,7 @@ For native testing use `npm run mac -- review`, then `python3 Tools/guard.py dis
 
 | Mode | Checks |
 | --- | --- |
+| `thunder` | 8.6-second stereo combat clip with a one-second strike and a check of the lit frame count |
 | `blackout`, `support` | Opposite aim directions, lightning on and off, gunship trajectory, shockwave and recharge |
 | `armor`, `arrivals` | All 36 fittings or one sheet for the four new creatures |
 | `compact`, `phone`, `landscape`, `desktop` | Layout and support button hit targets in WebKit |

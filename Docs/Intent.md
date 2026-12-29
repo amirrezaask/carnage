@@ -17,3 +17,5 @@ After playing the metal build, AMIRREZA asked for more monsters in every wave, m
 After the swarm build, AMIRREZA chose a small pool of light around the operator, a flashlight following the aim, and brief lightning reveals. Add more enemies per wave and new species. Make an airstrike along the aim line and an emergency radial shockwave available every few minutes. See [Blackout](Blackout.md) for the plan and acceptance checks.
 
 AMIRREZA approved the first Blackout version at e9ff3b2 and asked for a street that feels endless in the dark. Expand the city before filming the trailer. Preserve the approved combat, atmosphere and controls. See [the city and trailer plan](Endless.md).
+
+AMIRREZA’s last weather change calls for a sudden, one-second flash across the entire visible city with a lightning sound. Keep the existing visual flash and audio preferences independent. Film the updated weather in both cuts.

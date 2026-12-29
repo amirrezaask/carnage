@@ -68,7 +68,7 @@ for name in targets:
             pos=doc['accessors'][primitive['attributes']['POSITION']]
             assert pos['count']>0 and all(isfinite(x) and abs(x)<10 for x in pos['max']+pos['min']),name
             assert 'material' in primitive,name
-cues='pistol scatter rifle rotary launch lock hit spin coast thump snarl storm pulse flight shock hound weaver husk shade'.split()
+cues='pistol scatter rifle rotary launch lock hit spin coast thump snarl storm pulse flight shock hound weaver husk shade thunder'.split()
 for cue in cues:
     with wave.open(str(project/'Art'/'Audio'/(cue+'.wav'))) as f:
         assert f.getsampwidth()==2 and f.getnframes()>8000

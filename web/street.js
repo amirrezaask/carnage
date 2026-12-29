@@ -203,13 +203,13 @@ export function buildStreet(scene,art,renderer,city){
   }
   follow(city.cornerX,city.cornerY)
   return {flash,glow,key,stains,pulse:new T.Vector3(),update(s,lightning,width,height){
-    const f=lightning?Math.min(1,s.flash*1.65):0
+    const f=lightning?s.flash:0
     const x=s.x,y=s.y,title=s.phase===TITLE
     follow(x,y)
     key.position.set(x-14,26,-y-12)
     key.target.position.set(x,0,-y)
-    key.intensity=(title?2.16:.91)+f*5.2
-    ambient.intensity=(title?.78:.42)+f*.94
+    key.intensity=(title?2.16:.91)+f*6.3
+    ambient.intensity=(title?.78:.42)+f*1.35
     scene.environmentIntensity=(title?.38:.17)+.29*f
     suit.position.set(x-.54,2.95,-y+.6)
     torch.position.set(x+s.ax*.54+s.ay*.07,1.62,-y-s.ay*.54+s.ax*.07)

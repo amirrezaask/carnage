@@ -24,6 +24,10 @@ Three.js draws a 4 by 4 neighborhood. The ground and settled meshes each keep a 
 - In the Mac review build, `survey` draws every block and checks the view from behind each type of building. `loop` takes the same journey as a player running east, at 120 simulation steps per second. It captures the frames on both sides of the coordinate shift and the return to Mercer. It reads back both settled-mesh textures and the blood mask, comparing every byte of the starting square.
 - The first measured lap took 51.44 seconds of game time. The stored surfaces were identical at the end of the lap. The new `travel` test advances the simulation six times faster than real time while drawing every frame at the widest zoom. Keep its window visible because macOS can suspend the WebKit display link when covered.
 
+## Storm pass
+
+The weather change requested after the first city build ships in 0.4.1. During thunderstorms a single hard strike lights the scene and the distant fog. It holds long enough to read the whole pack and fades to the normal torch view after a second. Strike timing and weather transitions stay in Rust. The audio layer catches the first lit frame even if the display misses the peak. The native `thunder` check records the actual frame sequence and mix. At 30 fps it measured frames 119 through 148 inclusive.
+
 ## Capture
 
 Check the production game, the offline file and the Mac bundle. AMIRREZA chose two cuts, a widescreen trailer and a short vertical teaser. Use actual Three.js scenes and combat, including travel through several streets, new monsters, the gunship, shockwave and a lightning reveal. Use the original Carnage score and effects. Finish on the title. Verify the exported picture and sound.

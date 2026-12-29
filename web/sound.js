@@ -21,6 +21,7 @@ export class Sound {
     this.paused=false
     this.reloading=false
     this.lastRain=-1
+    this.flashing=false
     this.lastShot=-1
     this.motor=null
     this.alerts=new Set()
@@ -90,7 +91,7 @@ export class Sound {
     g.gain.value=gain
     const weapon=name==='rotary'||name==='rifle'||name==='spin'
     const support=name==='flight'||name==='shock'
-    const destination=name==='pulse'||name==='metal'?this.score:weapon?this.barrel:support?this.fx:this.field
+    const destination=name==='pulse'||name==='metal'?this.score:weapon?this.barrel:support||name==='thunder'?this.fx:this.field
     src.connect(g)
     if(across&&this.ctx.createStereoPanner){
       const pan=this.ctx.createStereoPanner()
@@ -188,7 +189,12 @@ export class Sound {
       this.previousAlerts.clear();this.alerts.clear();this.silenceUntil.fill(0)
       this.scoreMix()
     }
+    // Catch the first rendered frame even if it missed the exact peak. Record
+    // muted strikes too, so unmuting never plays a delayed thunderclap.
+    const strike=s.flash>0&&!this.flashing
+    this.flashing=s.flash>0
     if(!this.ctx)return
+    if(strike&&this.effects&&s.phase===COMBAT)this.play('thunder',1.04)
     if(s.phase===COMBAT&&this.effects)this.threats(s)
     if(this.storm&&Math.abs(this.lastRain-s.rain)>.01){
       this.lastRain=s.rain

@@ -39,10 +39,17 @@ export function blackout(scene){
         float reveal=max(pool,max(shaft,max(flash,wave)));
         float dark=mix(.91,.02,reveal)*(1.-strike);
         dark*=mix(1.,.195,title);
-        dark=mix(dark,1.,smoothstep(22.,26.,d));
         float fringe=.0015*sin(d*9.1+time);
         vec3 air=vec3(.008,.015,.022)+vec3(.009,.014,.017)*haze+fringe;
-        gl_FragColor=vec4(air,dark);
+        // Distant fog catches the same strike, even at maximum zoom-out.
+        // Light the geometry through the flash so silhouettes remain legible.
+        float horizon=smoothstep(22.,26.,d);
+        vec3 cloud=mix(air,vec3(.37,.47,.59),strike);
+        vec3 rgb=mix(air*dark,cloud,horizon);
+        float opacity=mix(dark,1.,horizon);
+        float glare=.18*smoothstep(.88,1.,strike)+.035*strike;
+        opacity=mix(opacity,1.,glare);
+        gl_FragColor=vec4(mix(rgb,vec3(.84,.92,1.),glare)/max(.0001,opacity),opacity);
       }`
   })
   // A thin shaft of light scattered by the mist. Its origin is the weapon

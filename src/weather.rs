@@ -9,6 +9,7 @@ pub struct Weather {
     target_wind: f32,
     change: f32,
     strike: f32,
+    flash_age: f32,
     dice: Dice,
 }
 
@@ -23,6 +24,7 @@ impl Weather {
             flash: 0.,
             change: 14.,
             strike: 4.,
+            flash_age: 1.,
             dice: Dice::new(seed ^ 0x9df6_29db),
         }
     }
@@ -38,11 +40,17 @@ impl Weather {
         self.rain += ([0., 0.23, 0.78, 1.][self.sky] - self.rain) * blend;
         self.mist += ([1., 0.50, 0.26, 0.45][self.sky] - self.mist) * blend;
         self.wind += (self.target_wind - self.wind) * blend;
-        self.flash *= (-dt * 5.8).exp();
+        self.flash_age = (self.flash_age + dt).min(1.);
         self.strike -= dt;
         if self.sky == 3 && self.strike <= 0. {
-            self.flash = 1.;
+            self.flash_age = 0.;
             self.strike = self.dice.range(5., 11.);
         }
+        // A single hard attack, cold daylight, then a soft return to darkness.
+        // Evaluating from elapsed seconds keeps the one-second reveal independent
+        // of display refresh, including on the last frame of a storm.
+        let peak = 1. - 0.12 * (self.flash_age / 0.13).min(1.);
+        let fade = ((self.flash_age - 0.52) / 0.48).clamp(0., 1.);
+        self.flash = peak * (1. - fade * fade * (3. - 2. * fade));
     }
 }

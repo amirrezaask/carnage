@@ -132,6 +132,37 @@ fn weather_crosses_all_sky_states() {
 }
 
 #[test]
+fn lightning_is_a_sudden_single_second_reveal() {
+    let mut storm = Weather::new(1803);
+    for _ in 0..500 {
+        storm.advance(DT);
+        if storm.flash > 0. {
+            break;
+        }
+    }
+    assert_eq!(storm.flash, 1.);
+    for i in 1..=120 {
+        let old = storm.flash;
+        storm.advance(DT);
+        assert!(storm.flash <= old);
+        if i <= 60 {
+            assert!(storm.flash >= 0.87);
+        }
+        if i == 90 {
+            assert!((0.4..0.6).contains(&storm.flash));
+        }
+        if i == 110 {
+            assert!(storm.flash > 0.);
+        }
+    }
+    assert!(storm.flash <= 0.00001);
+    for _ in 0..120 {
+        storm.advance(DT);
+        assert_eq!(storm.flash, 0.);
+    }
+}
+
+#[test]
 fn fixed_steps_keep_the_game_independent_of_refresh_rate() {
     let (mut a, mut b) = (Arena::new(72), Arena::new(72));
     let input = Controls {
