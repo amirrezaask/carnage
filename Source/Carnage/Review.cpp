@@ -4,6 +4,8 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "InputKeyEventArgs.h"
+#include "InputCoreTypes.h"
 #if WITH_EDITOR
 #include "ShaderCompiler.h"
 #endif
@@ -15,7 +17,7 @@ void AStormMode::Review()
 #if WITH_EDITOR
     // First-run material compilation can otherwise leave gray placeholders
     // in the captures and contaminate the timing window.
-    if (ReviewFrame == 8 && GShaderCompilingManager)
+    if ((ReviewFrame == 8 || ReviewFrame == 120) && GShaderCompilingManager)
         GShaderCompilingManager->FinishAllCompilation();
 #endif
     ++ReviewFrame;
@@ -61,6 +63,7 @@ void AStormMode::Review()
     {
         Field.run.purchase(1);
         Field.run.next();
+        Field.run.protection = 0;
         Field.run.hit(100);
     }
     if (ReviewFrame == 265)
@@ -127,6 +130,81 @@ void AStormMode::Review()
             Snapshot(*FString::Printf(TEXT("Inspect%02d"), InspectIndex));
     }
     if (ReviewFrame == 1175)
-        FPlatformMisc::RequestExit(false);
+    {
+        bReview = false;
+        InputFrame = 1;
+    }
+#endif
+}
+
+// Feed synthetic events to Unreal's local player. The game then reads them
+// through the same key-state queries used during interactive play.
+void AStormMode::CheckInput(APlayerController *PC)
+{
+#if !UE_BUILD_SHIPPING
+    const int Frame = InputFrame++;
+    auto Stroke = [Frame, PC](int Start, FKey Key, int Duration = 2) {
+        if (Frame == Start || Frame == Start + Duration)
+        {
+            const bool Down = Frame == Start;
+            PC->InputKey(
+                FInputKeyEventArgs::CreateSimulated(Key, Down ? IE_Pressed : IE_Released, Down ? 1.f : 0.f));
+        }
+    };
+    auto Verify = [this, Frame](int When, bool Pass, const TCHAR *Operation) {
+        if (Frame == When && !Pass)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Carnage input check failed at %d: %s"), Frame, Operation);
+            ++InputFailures;
+        }
+    };
+    Stroke(2, EKeys::Left);
+    Verify(6, InspectIndex == 8, TEXT("browse models"));
+    Stroke(7, EKeys::C);
+    Verify(11, InspectIndex == -1 && bReadyScreen, TEXT("return from inspector"));
+    Stroke(12, EKeys::L);
+    Stroke(12, EKeys::M);
+    Verify(16, !bLightning && !MusicOn, TEXT("options"));
+    Stroke(17, EKeys::Enter);
+    Verify(21, !bReadyScreen && Field.run.wave == 1 && Field.run.rounds[0] == 15, TEXT("start"));
+    Stroke(22, EKeys::W, 9);
+    Stroke(22, EKeys::MouseScrollUp);
+    Verify(33, Field.player.x > 1830 && Field.player.y > 1830 && Zoom < 3150, TEXT("move and zoom"));
+    Verify(33, Field.run.rounds[0] == 15, TEXT("manual fire only"));
+    Stroke(34, EKeys::LeftMouseButton, 6);
+    Verify(42, Field.run.rounds[0] == 14, TEXT("mouse fire"));
+    Stroke(43, EKeys::R);
+    Verify(47, Field.run.reload > 0, TEXT("reload"));
+    Stroke(48, EKeys::P);
+    Verify(52, bSuspended, TEXT("pause"));
+    Stroke(53, EKeys::P);
+    Verify(57, !bSuspended, TEXT("resume"));
+    if (Frame == 58)
+    {
+        Field.foes.clear();
+        Field.run.alive = Field.run.remaining = 0;
+        Field.run.phase = Night::Phase::Shop;
+        Field.run.cash = 400;
+    }
+    Stroke(60, EKeys::Two);
+    Stroke(65, EKeys::Enter);
+    Verify(69, Field.run.level[1] == 1 && Field.run.cash == 220, TEXT("buy shotgun"));
+    Stroke(70, EKeys::Enter);
+    Verify(74, Field.run.level[1] == 2 && Field.run.cash == 95, TEXT("upgrade"));
+    Stroke(75, EKeys::SpaceBar);
+    Verify(79, Field.run.wave == 2 && Field.run.selected == 1, TEXT("next wave"));
+    if (Frame == 80)
+    {
+        Field.run.protection = 0;
+        Field.run.hit(100);
+    }
+    Verify(81, Field.run.phase == Night::Phase::Dead, TEXT("defeat"));
+    Stroke(82, EKeys::Enter);
+    Verify(86, Field.run.wave == 1 && Field.run.hp == 100 && Field.run.cash == 0, TEXT("restart"));
+    if (Frame == 90)
+    {
+        UE_LOG(LogTemp, Display, TEXT("Carnage player input review: %d failures"), InputFailures);
+        FPlatformMisc::RequestExitWithStatus(false, InputFailures > 0 ? 1 : 0);
+    }
 #endif
 }

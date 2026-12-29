@@ -46,6 +46,8 @@ class CARNAGE_API AStormMode : public AGameModeBase
     UPROPERTY()
     TObjectPtr<APointLight> Gunlight;
     UPROPERTY()
+    TObjectPtr<APointLight> SuitLight;
+    UPROPERTY()
     TArray<TObjectPtr<UInstancedStaticMeshComponent>> Meshes;
     TArray<TArray<FTransform>> Poses;
     UPROPERTY()
@@ -62,6 +64,9 @@ class CARNAGE_API AStormMode : public AGameModeBase
     double ReviewStart = 0;
     int32 ReviewMinimum = 240;
     void Review();
+    int32 InputFrame = 0;
+    int32 InputFailures = 0;
+    void CheckInput(APlayerController *PC);
     void ResetRun();
     void Stage(int Count);
     void HandleShop(APlayerController *PC);

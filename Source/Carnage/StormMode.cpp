@@ -22,7 +22,7 @@
 #include "InputCoreTypes.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
-#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 
 namespace
 {
@@ -52,7 +52,6 @@ enum EPart
     ShellCase,
     Jaw,
     Foreleg,
-    Muscle,
     Bile,
     Blood,
     Brass,
@@ -64,7 +63,7 @@ constexpr const TCHAR *Names[] = {
     TEXT("Pipe"),    TEXT("Operator"), TEXT("Runner"),  TEXT("Brute"),  TEXT("Spitter"),   TEXT("Leaper"),
     TEXT("Sidearm"), TEXT("PumpGun"),  TEXT("Carbine"), TEXT("Rotary"), TEXT("Launcher"),  TEXT("Pool"),
     TEXT("Ichor"),   TEXT("Muzzle"),   TEXT("Spark"),   TEXT("Case"),   TEXT("Jaw"),       TEXT("Foreleg")};
-static_assert(UE_ARRAY_COUNT(Names) == Muscle);
+static_assert(UE_ARRAY_COUNT(Names) == Bile);
 // Stride atlases start with the operator, followed by all four mutant rigs.
 constexpr int Stride(int Body, int Frame)
 {
@@ -168,14 +167,13 @@ void AStormMode::BuildYard()
     Mist->GetComponent()->SetFogInscatteringColor(FLinearColor(.027f, .045f, .062f));
     Mist->GetComponent()->SetFogMaxOpacity(.48f);
     Gunlight = Lamp(World, FVector(0, 0, 150), FLinearColor(1, .37f, .06f), 0, 520);
+    SuitLight = Lamp(World, At(Field.player, 303), {.67f, .83f, 1}, 2850, 488);
     auto *Host = World->SpawnActor<AActor>();
     auto *Root = NewObject<USceneComponent>(Host);
     Host->SetRootComponent(Root);
     Root->RegisterComponent();
     auto *Box = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
     auto *Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-    const FLinearColor Colors[] = {
-        {.31f, .012f, .02f}, {.9f, .79f, .06f}, {.19f, .002f, .005f}, {1, .63f, .18f}};
     auto Finish = [](const TCHAR *Name) {
         const auto Path = FString::Printf(TEXT("/Game/Carnage/Models/SurfaceFX/M_%s.M_%s"), Name, Name);
         return LoadObject<UMaterialInterface>(nullptr, *Path);
@@ -209,7 +207,7 @@ void AStormMode::BuildYard()
             auto *Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
             M->SetStaticMesh(Mesh ? Mesh : Meshes[Species]->GetStaticMesh().Get());
         }
-        else if (I < Muscle)
+        else if (I < Bile)
         {
             const FString Path =
                 FString::Printf(TEXT("/Game/Carnage/Models/%s/SM_%s.SM_%s"), Names[I], Names[I], Names[I]);
@@ -226,20 +224,18 @@ void AStormMode::BuildYard()
                 M->SetMaterial(Slot, Finish(Stencil ? TEXT("Stencil") : TEXT("Stripe")));
             }
         }
-        else if (I == Pool || I == Ichor)
-            M->SetMaterial(0, Finish(I == Pool ? TEXT("Blood") : TEXT("Ichor")));
+        else if (I == Pool || I == Blood)
+            M->SetMaterial(0, Finish(TEXT("Blood")));
+        else if (I == Ichor || I == Bile)
+            M->SetMaterial(0, Finish(TEXT("Ichor")));
+        else if (I == Brass)
+            M->SetMaterial(0, Meshes[Tracer]->GetMaterial(0));
         M->SetCastShadow(I != Blood && I != Brass && I != Zone && I != Drain && I != Deck && I != Tracer &&
                          I != FlashMesh && I != Pool && I != Ichor && I != ShellCase);
         M->RegisterComponent();
         // Distance-based streaming underestimates detail in our ortho view.
-        if (I < Muscle || I >= StrideStart)
+        if (I < Bile || I >= StrideStart)
             M->SetTextureForceResidentFlag(true);
-        if (I >= Muscle && I < StrideStart)
-        {
-            auto *Mat = M->CreateDynamicMaterialInstance(0);
-            if (Mat)
-                Mat->SetVectorParameterValue(TEXT("Color"), Colors[I - Muscle]);
-        }
         Meshes.Add(M);
     }
     auto Place = [&](int Id, FVector Center, float Yaw = 0, float Scale = 1, float Pitch = 0) {
@@ -263,12 +259,22 @@ void AStormMode::BuildYard()
         for (int I = -5; I < 5; ++I)
         {
             double Y = 600. * I + 300;
+            // The camera is fixed. Cut the near walls down to rail height so
+            // the player never disappears behind a turbine while retreating.
+            if (Side >= 2)
+            {
+                Meshes[Turbine]->AddInstance(
+                    FTransform(R, R.RotateVector({3130, Y, 0}), FVector(1, 1, .115)));
+                Place(Pipe, R.RotateVector({3050, Y - 300, 58}), R.Yaw + 90, 4.f, -90);
+                Lamp(World, R.RotateVector({3010, Y - 275, 84}), {1, .29f, .07f}, 3800, 655);
+                continue;
+            }
             Place(Turbine, R.RotateVector({3130, Y, 0}), R.Yaw);
             Place(Pipe, R.RotateVector({3050, Y - 300, 415}), R.Yaw + 90, 7.f, -90);
             Lamp(World, R.RotateVector({2970, Y - 275, 256}), {1, .32f, .065f}, 12700, 990);
-            Vents->AddInstance(FTransform(Billboard, R.RotateVector({2842, Y, 143}), FVector(8.7, 4.9, 1)));
+            Vents->AddInstance(FTransform(Billboard, R.RotateVector({2842, Y, 143}), FVector(7.7, 4, 1)));
             Vents->AddInstance(
-                FTransform(Billboard, R.RotateVector({2920, Y - 163, 232}), FVector(7.6, 5.4, 1)));
+                FTransform(Billboard, R.RotateVector({2920, Y - 163, 232}), FVector(6.7, 4.6, 1)));
             if (I % 2 == 0)
             {
                 Place(DepotCrate, R.RotateVector({2990, Y, 0}), R.Yaw, 1.43f);
@@ -358,6 +364,11 @@ void AStormMode::Tick(float Seconds)
         // Keep the simulated load identical across rendering configurations.
         Seconds = 1.f / 60;
         Review();
+    }
+    else if (InputFrame > 0)
+    {
+        Seconds = 1.f / 60;
+        CheckInput(PC);
     }
     auto Press = [PC, this](FKey Key) { return !bReview && PC->WasInputKeyJustPressed(Key); };
     auto Held = [PC, this](FKey Key) { return !bReview && PC->IsInputKeyDown(Key); };
@@ -489,6 +500,7 @@ void AStormMode::DrawWorld()
         Poses[Id].Emplace(R, P, Size / 100);
     };
     const auto Player = At(Field.player, 0);
+    SuitLight->SetActorLocation(Player + FVector(-38, -57, 310));
     const auto Look = At(Field.aim, 0).Rotation();
     const int Step = FMath::FloorToInt(FootCycle * 12) % 12;
     Piece(bWalking ? Stride(Soldier, Step) : Soldier, Player, FVector(100), Look);
