@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {Batch,meshes,paint,pose,rand} from './art.js'
-
+import {trackBlock} from './atlas.js'
+import {scars} from './weathering.js'
 import {cutaway,landmark,signs} from './landmarks.js'
 
 const pi=Math.PI
-const steel=0x343a3d, soot=0x232226, paintGold=0xffbc2c, ivory=0xe6e1cc
+const steel=0x343a3d, soot=0x232226, brass=0xd38c37, paintGold=0xffbc2c, ivory=0xe6e1cc
 const box=new T.BoxGeometry(1,1,1)
 const plane=new T.PlaneGeometry(1,1)
 const pole=new T.CylinderGeometry(.5,.53,1,9)
@@ -47,7 +48,7 @@ function addressPlates(group,surface,blocks){
 }
 
 // Refill fixed-size instance buffers when crossing the midpoint of a road.
-// Nothing appears closer than 36 metres, beyond the deepest lightning reveal.
+// The outer row and its crossing lights appear beyond the lightning reveal.
 export function district(scene,art,city,surface,lamp,smoke){
   let random=rand(6406)
   const between=(a,b)=>a+(b-a)*random()
@@ -56,6 +57,7 @@ export function district(scene,art,city,surface,lamp,smoke){
   const group=(source,capacity,shadow=true)=>{
     const batch=new Batch(scene,source,capacity,shadow)
     for(const mesh of batch.parts){
+      mesh.setColorAt(0,tint)
       mesh.receiveShadow=true
       mesh.frustumCulled=true
     }
@@ -127,24 +129,51 @@ export function district(scene,art,city,surface,lamp,smoke){
     // Only the active bulb should emit, even if the source texture glows.
     m.emissiveIntensity=0
   }
+  const {damage,skid,cover}=scars(group,surface)
   const number=addressPlates(group,surface,city.blocks)
   const kit={building,wall,glass,ad,rubble,bin,tube,shadow:occlude,mark,smoke,lamp}
-  function avenue(x,y,angle){
+  // A road keeps its profile for its entire length, including the seam.
+  // Mercer and the other through roads retain the worn double yellow lines.
+  function avenue(x,y,angle,street,crossing){
+    const main=street%4===0
+    const tram=angle===0&&street%6===3
+    const service=!tram&&street%4===2
     const c=Math.cos(angle),s=Math.sin(angle)
     const at=(u,v)=>[x+u*c-v*s,y+u*s+v*c]
     const line=(u,v,w,d,col)=>mark(...at(u,v),w,d,angle,col)
     for(const side of [-1,1]){
-      line(12,.132*side,10,.116,paintGold)
-      line(12,4.92*side,10,.098,ivory)
-      for(let j=0;j<4;j++)line(7.5+3*j,2.84*side,1.05,.094,ivory)
-      const u=side>0?8.89:15.11
-      if(random()>.19)stop([...at(u,2.04*side),.011,angle+side*pi/2,2.16,3.33,1,0,-pi/2],ivory)
-      for(let j=-7;j<=7;j++){
-        if(random()>.06)line(side*5.96,j*.635,1.34,.32,ivory)
+      if(main){
+        line(12,.132*side,10,.116,paintGold)
+        line(12,4.92*side,10,.098,ivory)
+        for(let j=0;j<4;j++)line(7.5+3*j,2.84*side,1.05,.094,ivory)
+      }else if(tram){
+        const v=1.09*side
+        scrap([...at(12,v),.003,angle,24,.023,.24],0x181b1e)
+        scrap([...at(12,v),.01,angle,24,.016,.083],0x9b9ba0)
+        line(12,3.54*side,9.84,.086,paintGold)
+      }else if(!service){
+        line(12+2.67*side,0,2.83,.148,ivory)
+        line(12,4.98*side,10,.104,paintGold)
+      }else if(random()<.5){
+        for(let k=0;k<8;k++)mark(...at(8+k*1.1,4.36*side),1.18,.18,angle+side*.88,brass)
       }
-      line(6.9*side,2.44*side,.22,4.81,ivory)
-      gutter([...at(side*7.7,side*5.38),.003,angle+pi/2,.61,.8,.39])
+      const u=side>0?8.89:15.11
+      if(main&&random()>.17)stop([...at(u,2.04*side),.011,angle+side*pi/2,2.16,3.33,1,0,-pi/2],ivory)
+      if(main||crossing%4===0||(!service&&crossing%2===0)){
+        for(let j=-7;j<=7;j++){
+          if(random()>(main?.06:.33))line(side*5.96,j*.635,1.34,.32,ivory)
+        }
+        line(6.9*side,2.44*side,.22,4.81,ivory)
+      }else if(!service)line(6.89*side,2.44*side,.33,4.39,ivory)
+      if(!service)gutter([...at(side*7.7,side*5.38),.003,angle+pi/2,.61,.8,.39])
     }
+    const sign=random()<.5?-1:1
+    if(random()<.65)cover(...at(between(8,16),sign*2.88),.89,.89,random()*pi,.0185)
+    if(random()<(service?.86:.33)){
+      const radius=between(2.1,5.3)
+      damage(...at(between(4,17),sign*between(.32,3.5)),radius,radius*between(.69,1),random()*pi,.015)
+    }
+    if(!service&&random()<.37)skid(...at(12,-sign*1.87),between(6,10),3.7,angle+sign*.16,.014)
   }
   function sidewalk(x,y){
     for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
@@ -168,7 +197,7 @@ export function district(scene,art,city,surface,lamp,smoke){
     }
   }
   function wreck(tile,i,x,y,a){
-    cars[(tile.seed+i)%2]([x,y,0,a],i%3===0?0xaa9892:0xb1b5b7)
+    cars[(tile.seed+i+tile.j)%2]([x,y,0,a],i%3===0?0xaa9892:0xb1b5b7)
     occlude(x,y,7.1,3.75,a)
     debris(x,y,52,2.43)
     const dx=Math.cos(a),dy=Math.sin(a)
@@ -204,23 +233,24 @@ export function district(scene,art,city,surface,lamp,smoke){
     const x=city.cornerX+i*city.size,y=city.cornerY+j*city.size
     const px=x+12,py=y+12
     road([px,py,0,0,4,1,4])
-    avenue(x,y,0);avenue(x,y,pi/2)
+    avenue(x,y,0,tile.j,tile.i);avenue(x,y,pi/2,tile.i,tile.j)
     number(tile,x,y)
     sidewalk(px,py)
+    if(tile.style===7)damage(px,py,11.4,10.6,random()*pi,.015)
     for(let i=0;i<8;i++)debris(x+24*random(),y+24*random(),18,2.31)
     for(let k=0;k<4;k++){
       const p=tile.sites[k]
       if(p)wreck(tile,k,x+p[0],y+p[1],p[2])
     }
     const home=tile.i===0&&tile.j===0
-    if(home||random()<.71)crossing(x+5.74,y-5.7,pi-.11,home?.28:between(-.37,.37))
-    if(home||random()<.41)crossing(x-5.82,y+5.71,-.57,home?-.21:between(-.42,.42))
+    if(home||random()<(tile.j%4===0?.81:.47))crossing(x+5.74,y-5.7,pi-.11,home?.28:between(-.37,.37))
+    if(home||random()<(tile.i%4===0?.68:.27))crossing(x-5.82,y+5.71,-.57,home?-.21:between(-.42,.42))
     const hx=x+6.25,hy=y+5.74
     hydrant([hx,hy,0,random()*pi]);occlude(hx,hy,1.1,1.1)
     if(tile.style!==7&&random()<.78){
       const lx=px+(random()<.5?6:-6),ly=py+5.7
       lantern([lx,ly,0,random()*pi])
-      lamp(lx,ly,3.67,0xffa356,34,'lamp')
+      lamp(lx,ly,3.67,tile.j%6===3?0x7dbfcd:tile.style===6?0xd4e5e9:0xffa356,34,'lamp')
     }
     landmark(kit,tile,px,py,random)
   }
@@ -228,7 +258,7 @@ export function district(scene,art,city,surface,lamp,smoke){
   return {
     follow(x,y){
       eye.value.set(x,y)
-      const i=Math.round((x-city.cornerX)/city.size),j=Math.round((y-city.cornerY)/city.size)
+      const i=trackBlock((x-city.cornerX)/city.size,cx),j=trackBlock((y-city.cornerY)/city.size,cy)
       if(cx===i&&cy===j)return false
       cx=i;cy=j
       return true

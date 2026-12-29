@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {paint} from './art.js'
 import {PITCH} from './remains.js'
 
 const pi=Math.PI
@@ -29,19 +28,20 @@ export function signs(group,eye){
   const words=['MERCER   HOTEL','+   EMERGENCY','M   /   TRANSIT','GRID     09']
   const names=['RELAY   HOUSE','+   CLINIC','M   /   SUBWAY','POWER    CO.']
   return [...words,...names].map((word,i)=>{
-    const map=paint(512,(ctx,n)=>{
-      const rng=[0xc0ad85,0xb13929,0x459fa7,0xf5b640]
-      const tint='#'+rng[i%4].toString(16).padStart(6,'0')
-      ctx.fillStyle='#0a1013';ctx.fillRect(0,0,n,n)
-      ctx.fillStyle=tint
-      ctx.fillRect(0,16,n,12);ctx.fillRect(0,n-26,n,10)
-      ctx.scale(1,5.9)
-      ctx.fillStyle=i%4===1?'#e56b53':i%4===2?'#73dbde':'#f3bf73'
-      ctx.font='68px Impact, sans-serif';ctx.textAlign='center'
-      ctx.fillText(word,256,70,469)
-      ctx.fillStyle='#151211'
-      for(let j=0;j<20;j++)ctx.fillRect((j*633+i*7)%n,(j*83+11)%88,1+j%14,1)
-    })
+    const canvas=document.createElement('canvas')
+    canvas.width=768;canvas.height=96
+    const ctx=canvas.getContext('2d')
+    const tint=['#fac87c','#ef6757','#7ce2e0','#ffc75d'][i%4]
+    ctx.fillStyle='#0a1013';ctx.fillRect(0,0,768,96)
+    ctx.fillStyle=tint
+    ctx.fillRect(0,1,768,3);ctx.fillRect(0,92,768,3)
+    ctx.font='78px Impact, sans-serif';ctx.textAlign='center'
+    ctx.fillText(word,384,80,713)
+    ctx.fillStyle='#111418'
+    for(let j=0;j<32;j++)ctx.fillRect((j*633+i*7)%768,(j*83+11)%88,1+j%14,1)
+    const map=new T.CanvasTexture(canvas)
+    map.colorSpace=T.SRGBColorSpace
+    map.anisotropy=4
     const mat=new T.MeshBasicMaterial({map,toneMapped:false})
     cutaway(mat,eye)
     return group(new T.Mesh(new T.PlaneGeometry(1,1),mat),16,false)
@@ -132,7 +132,7 @@ export function landmark(kit,tile,x,y,random){
     for(let j=0;j<7;j++)box(j*.77-2.36,-1.94,.83,.4,.32,.053,j%2?brass:iron)
   }
   box(0,-2.33,h,5.39,.69,.68,iron)
-  ad[style+((seed>>5)&1)*4]([...at(0,-2.68),h,a,4.75,.51,1])
+  ad[style+((seed>>5)&1)*4]([...at(0,-2.70),h,a,5.08,.61,1])
   strip(0,-2.66,h-.34,4.82,.047,.094,tint)
   lamp(...at(0,-2.98),h-.54,tint,15,'strip')
   for(let j=0;j<3;j++){

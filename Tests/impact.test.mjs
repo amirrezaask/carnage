@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {Cast} from '../web/actors.js'
 import {Gore} from '../web/gore.js'
 import {remains} from '../web/remains.js'
 import {SPECIES} from '../web/runtime.js'
@@ -114,4 +115,18 @@ test('bloody footprints use the same quarter-metre cells across city seams',()=>
   assert.equal(prints[0][6],true)
   assert.equal(gore.tracks[gore.cell(0,0)],2)
   assert.equal(gore.tracks[gore.cell(4*96,0)],0)
+})
+
+test('live tracers, gunship, shockwave, footprints and pieces cross both edges together',()=>{
+  const atEdge=()=>({x:287,y:-289,dx:2,dy:4})
+  const cast={localX:279,localY:-276,street:{stains:{city:{size:24,span:288}}},
+    support:{wave:atEdge(),flight:atEdge()},gore:{hits:[atEdge()],husks:[atEdge()],lastStep:atEdge()},
+    traces:[atEdge()],hot:[atEdge()],cases:[atEdge()],chips:[atEdge()],howls:[atEdge()],webs:[atEdge()],burst:atEdge()}
+  Cast.prototype.follow.call(cast,{x:1,y:-1})
+  for(const p of [cast.support.wave,cast.support.flight,cast.gore.hits[0],cast.gore.husks[0],cast.gore.lastStep,
+    cast.traces[0],cast.hot[0],cast.cases[0],cast.chips[0],cast.howls[0],cast.webs[0],cast.burst]){
+    assert.deepEqual(p,{x:-1,y:-1,dx:2,dy:4})
+  }
+  Cast.prototype.follow.call(cast,{x:277,y:0})
+  assert.equal(cast.gore.husks[0].x,287)
 })

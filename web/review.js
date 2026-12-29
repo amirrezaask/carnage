@@ -2,6 +2,7 @@
 // the armory replay, so this also exercises the Rust/JS event boundary.
 import {ACTOR_SIZE,COMBAT,DEPLOY,EQUIP,AIRSTRIKE,SHOCKWAVE,AUDIO,CAST,SPECIES} from './runtime.js'
 import {rand} from './art.js'
+import {trackBlock} from './atlas.js'
 
 export function playFrame(s,rangeSquared=150){
   let nearest=Infinity,nx=0,ny=0
@@ -81,7 +82,10 @@ export function review(ctx){
   return false
 }
 
-const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+const frame=()=>new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>reject(Error('WebKit paused the display refresh')),6500)
+  requestAnimationFrame(()=>{clearTimeout(timeout);resolve()})
+})
 // Compare armor at a fixed camera angle, four silhouettes per 1080p page.
 async function armorSheets({renderer,preview},shot,arrivals=false){
   for(const node of document.querySelectorAll('body > :not(#world)'))node.hidden=true
@@ -182,6 +186,7 @@ async function checkNative(ctx,trial,send){
     await shot('pause')
     return
   }
+  if(trial==='travel')return travel(ctx,send)
   if(trial==='loop')return lap(ctx,shot,send)
   if(trial==='survey')return survey(ctx,shot)
   if(trial==='clip'||trial==='mix')return record(ctx,send,trial==='clip')
@@ -474,4 +479,39 @@ async function survey({sim,view,step},shot){
     }
   }
   if(saved.size!==8)throw Error('Missing district styles')
+}
+
+async function travel({sim,view,step},send){
+  const {city}=sim
+  sim.action(106,1803)
+  const s=sim.tick()
+  view.zoom=view.target=54
+  const road=()=>s.x+s.blockX*city.size
+  const end=road()+city.span,dt=[],cpu=[],near=[]
+  for(let i=0;i<32;i++){
+    await frame()
+    step(1/60,[0,0,1,0])
+  }
+  let now=performance.now(),prior=0,origin=0,shift
+  while(road()<end&&dt.length<520){
+    try{await frame()}catch(error){
+      await send({log:'Travel stalled after '+dt.length+' frames, visibility '+document.visibilityState})
+      throw error
+    }
+    const start=performance.now()
+    dt.push(start-now)
+    now=start
+    step(.1,[1,0,.7,.7])
+    const elapsed=performance.now()-now
+    cpu.push(elapsed)
+    const block=trackBlock((s.x-city.cornerX)/city.size,prior)
+    if(s.blockX!==origin)shift=elapsed
+    if(block+s.blockX!==prior+origin)near.push(elapsed)
+    prior=block;origin=s.blockX
+  }
+  if(near.length!==city.blocks||s.blockX!==city.blocks)throw Error('Travel stalled at '+road())
+  const slow=dt.flatMap((time,i)=>time>35?[[i,time,cpu[i-1]]]:[])
+  const quantile=(a,q)=>a.sort((a,b)=>a-b)[Math.floor((a.length-1)*q)]
+  await send({log:JSON.stringify({frames:dt.length,fps:dt.length*1000/dt.reduce((a,b)=>a+b),p95:quantile(dt,.95),
+    max:quantile(dt,1),shift,slow:slow.slice(0,10),changes:near.length,median:quantile(cpu,.5),worstSubmit:quantile(cpu,1),crossings:near})})
 }

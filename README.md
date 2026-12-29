@@ -2,9 +2,9 @@
 
 ![Mercer Street in the rain at the title screen](Docs/MercerStreet.jpg)
 
-A single-player, fixed-isometric survival shooter. On Mercer Street you can see a few metres around your boots, the street in your flashlight beam and whatever the next lightning flash reveals. Twelve kinds of mutant hunt you through a ruined intersection in the rain.
+A single-player, fixed-isometric survival shooter. On Mercer Street you can see a few metres around your boots, the street in your flashlight beam and whatever the next lightning flash reveals. Twelve kinds of mutant hunt you through 144 ruined city blocks in the rain.
 
-Rust runs combat and weather in WebAssembly. Three.js draws the street and the Blender cast. The Mac app uses the system WebKit runtime. See the [brief](Docs/Intent.md), [Blackout plan](Docs/Blackout.md), [swarm and weapon balance](Docs/Swarm.md), [model credits](Art/Cast/CREDITS.md) and [environment and audio credits](Art/README.md).
+Rust runs combat and weather in WebAssembly. Three.js draws the street and the Blender cast. The Mac app uses the system WebKit runtime. See the [brief](Docs/Intent.md), [Blackout plan](Docs/Blackout.md), [city loop and trailer](Docs/Endless.md), [swarm and weapon balance](Docs/Swarm.md), [model credits](Art/Cast/CREDITS.md) and [environment and audio credits](Art/README.md).
 
 ## Run locally
 
@@ -34,6 +34,10 @@ Both support abilities start ready. They recharge during combat and carry their 
 
 Press C at the title to open the field guide. Use the arrow keys to browse. Select a monster and press 1, 2 or 3 for bare, plated or elite. Drag to turn it, use the wheel to zoom and press Space to toggle rotation. Plates appear in wave 3 and helmets in wave 7. Debris and blood stay on the street until the run ends.
 
+## Find your way back
+
+Mercer Street runs through A01. Read the weathered address in the middle of a crossing. Columns run from 01 through 12 and rows run from A through L. On a straight road the city comes back around after 288 metres, roughly 51 seconds of running. Follow the tram rails or look for the emergency entrance and the subway signs. Your old footprints, broken plates and bodies will still be there.
+
 ## Open in a browser without a server
 
 `npm run html` makes `dist/Carnage.html`. Open the file directly in a modern browser with WebGL 2 and gzip decompression support. It contains the same game, models, audio and credits. The whole game also works offline.
@@ -53,6 +57,7 @@ For native testing use `npm run mac -- review`, then `python3 Tools/guard.py dis
 | `blackout`, `support` | Opposite aim directions, lightning on and off, gunship trajectory, shockwave and recharge |
 | `armor`, `arrivals` | All 36 fittings or one sheet for the four new creatures |
 | `compact`, `phone`, `landscape`, `desktop` | Layout and support button hit targets in WebKit |
+| `loop`, `survey`, `travel` | Compare the stored ground buffers after a lap, visit every lot and time a full lap at maximum zoom-out |
 | `persistence` | 1,040 kills followed by a fresh deployment |
 | `stress` | Timed 240-creature encounter with 320 existing kills. Keep the window visible. |
 | `clip dist/reel` | 16-second combat replay and the game's own stereo mix |

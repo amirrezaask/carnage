@@ -166,7 +166,7 @@ impl Arena {
         self.foes.push(e);
     }
 
-    fn spawn(&mut self) {
+    fn spawn(&mut self, movement: V) {
         // The first contacts arrive in sight. The rest enter from the dark
         // streets around the operator, including after a long retreat.
         let slot = wave_size(self.run.wave) - self.run.remaining;
@@ -175,7 +175,11 @@ impl Arena {
             HOME + screen_space(x, up)
         } else {
             let angle = self.dice.range(0., std::f32::consts::TAU);
-            self.player + V::X.turn(angle) * self.dice.range(34., 43.)
+            // With no boundary to turn the operator back, some of the pack
+            // must intercept the path ahead. Preserve approaches from all
+            // directions and keep arrivals beyond the lightning falloff.
+            let dir = (V::X.turn(angle) + movement.unit() * 0.22).unit();
+            self.player + dir * self.dice.range(30., 48.)
         };
         self.add_wave_enemy(p, slot);
         self.run.remaining -= 1;
@@ -302,11 +306,11 @@ impl Arena {
             // Preserve identity, wounds, armor, kill count and bounty. No one
             // has to backtrack through empty streets to finish a wave.
             let lead = self.player - e.pos;
-            if lead.sq() > 50. * 50. {
+            if lead.sq() > 58. * 58. {
                 let dir = lead.unit().turn(self.dice.range(-0.88, 0.88));
                 e.pos = self
                     .street
-                    .slide(self.player + dir * self.dice.range(36., 41.), e.radius());
+                    .slide(self.player + dir * self.dice.range(34., 42.), e.radius());
                 e.facing = dir * -1.;
             }
             let from = e.pos;
@@ -523,7 +527,7 @@ impl Arena {
         if self.run.remaining > 0 && self.foes.len() < LIMIT {
             self.spawn_timer -= DT;
             if self.spawn_timer <= 0. {
-                self.spawn();
+                self.spawn(delta);
                 // Send reinforcements in packs instead of dumping the entire
                 // wave at the perimeter before the first engagement.
                 let deployed = wave_size(self.run.wave) - self.run.remaining;

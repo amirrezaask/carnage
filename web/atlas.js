@@ -3,6 +3,12 @@ import * as T from 'three'
 const side=4
 const mod=(n,span)=>((n%span)+span)%span
 
+// Keep a 1.44 m margin so strafing across a midpoint does not continually
+// evict and replay the very same row of blocks.
+export function trackBlock(coordinate,previous){
+  return Math.abs(coordinate-previous)<.56?previous:Math.round(coordinate)
+}
+
 // Keep just the sixteen closest squares on the GPU. Each city address owns an
 // append-only list of local brush or mesh transforms. Crossing a street only
 // replaces the outgoing row of squares. A full lap doesn't even move the UVs.
@@ -32,7 +38,7 @@ export class StreetAtlas {
   key(i,j){return mod(i,this.blocks)+mod(j,this.blocks)*this.blocks}
   slot(i,j){return mod(i,side)+mod(j,side)*side}
   follow(s){
-    const x=Math.round(s.x/this.size),y=Math.round(s.y/this.size)
+    const x=trackBlock(s.x/this.size,this.x),y=trackBlock(s.y/this.size,this.y)
     if(x===this.x&&y===this.y)return false
     this.x=x;this.y=y
     for(let i=x-side/2;i<x+side/2;i++)for(let j=y-side/2;j<y+side/2;j++){

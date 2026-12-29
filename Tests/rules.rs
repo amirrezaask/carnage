@@ -906,11 +906,38 @@ fn a_rocket_and_six_airstrike_impacts_keep_their_world_positions_across_a_shift(
 
 #[test]
 fn losing_a_pack_in_the_dark_preserves_its_injuries_and_rewards() {
-    let mut a = encounter(Kind::Brute, -55., Rank::Elite);
+    let mut a = encounter(Kind::Brute, -64., Rank::Elite);
     a.foes[0].hp = 13.;
     a.frame(DT, Controls::default());
     let e = &a.foes[0];
     assert_eq!((e.id, e.hp, e.rank()), (1, 13., Rank::Elite));
     assert!(e.pos.x > 0. && e.pos.len() > 30. && e.pos.len() < 46.);
     assert_eq!((a.run.remaining, a.run.kills, a.run.cash), (0, 0, 0));
+}
+
+#[test]
+fn reinforcements_arrive_beyond_the_light_even_when_crossing_two_seams() {
+    let mut front = 0;
+    for seed in 1..=512 {
+        let mut a = Arena::new(seed * 31337);
+        a.player = v(288.2, -289.);
+        a.run.wave = 9;
+        a.run.remaining = wave_size(9);
+        let direction = V::X.turn(seed as f32 * 0.1);
+        a.frame(
+            DT,
+            Controls {
+                movement: direction,
+                ..Default::default()
+            },
+        );
+        assert_eq!(a.origin(), [12, -12]);
+        assert_eq!(a.foes.len(), 1);
+        let gap = a.foes[0].pos - a.player;
+        assert!((26.0..52.).contains(&gap.len()));
+        if gap.dot(direction) > 0. {
+            front += 1;
+        }
+    }
+    assert!(front > 256 && front < 500);
 }

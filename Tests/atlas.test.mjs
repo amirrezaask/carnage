@@ -63,3 +63,19 @@ test('only new marks are drawn, distant marks queue until arrival and a new run 
   atlas.follow({x:2,y:4});flush()
   assert.equal(draws.length,3)
 })
+
+test('strafing on either side of a midpoint keeps the resident pages warm',()=>{
+  const {atlas,calls,flush}=make()
+  atlas.follow({x:0,y:0});flush()
+  for(let i=0;i<60;i++){
+    atlas.follow({x:i%2?12.4:11.6,y:i%2?-11.6:-12.4})
+    flush()
+  }
+  assert.equal(calls.length,16)
+  atlas.follow({x:14,y:0});flush()
+  assert.equal(calls.length,20)
+  atlas.follow({x:11.6,y:0});flush()
+  assert.equal(calls.length,20)
+  atlas.follow({x:10,y:0});flush()
+  assert.equal(calls.length,24)
+})

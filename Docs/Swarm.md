@@ -2,7 +2,7 @@
 
 ## Surviving Mercer Street
 
-Each kill pays $10. Wave 1 leaves $260, enough for a $180 pump shotgun with $80 to spare. The armory replenishes every owned magazine and restores up to 45 health when you leave. Wrecks block movement. You can fire over them while a pack splits around the doors.
+Each kill pays $10. Wave 1 leaves $260, enough for a $180 pump shotgun with $80 to spare. The armory replenishes every owned magazine and restores up to 45 health when you leave. Wrecks and occupied lots block movement. Keep firing as a pack splits around the obstacle. If you outrun a pack by several blocks, surviving attackers can catch up from a side street. They keep any damage you dealt.
 
 | Wave | Enemies | First encounter | Response |
 | ---: | ---: | --- | --- |
@@ -44,20 +44,20 @@ Build with `npm run build` and run `node Tools/balance.mjs`. Each plan starts wi
 
 | Loadout | Cleared wave 4 | Cleared wave 7 | Cleared wave 10 |
 | --- | ---: | ---: | ---: |
-| Shotgun → rifle → minigun | 36 | 29 | 3 |
-| Same with automatic support | 36 | 18 | 7 |
-| Same with support and limited sight | 27 | 9 | 0 |
-| Pistol | 5 | 0 | 0 |
-| Pump shotgun | 11 | 0 | 0 |
-| Assault rifle | 31 | 21 | 0 |
-| Minigun | 21 | 13 | 3 |
-| Rocket launcher | 7 | 0 | 0 |
-| Shotgun → rifle → launcher, targeting groups | 36 | 0 | 0 |
+| Shotgun → rifle → minigun | 39 | 33 | 11 |
+| Same with automatic support | 39 | 35 | 20 |
+| Same with support and limited sight | 27 | 19 | 5 |
+| Pistol | 21 | 0 | 0 |
+| Pump shotgun | 35 | 1 | 0 |
+| Assault rifle | 34 | 31 | 2 |
+| Minigun | 37 | 35 | 21 |
+| Rocket launcher | 30 | 4 | 0 |
+| Shotgun → rifle → launcher, targeting groups | 39 | 1 | 0 |
 
-Single-weapon plans prioritize upgrades on that gun. The two heavy plans buy a shotgun first while saving. The mixed plans use the shotgun on wave 2, the rifle on waves 3 and 4 and buy the heavy as soon as funds allow afterward. The final plan targets groups near the player. It averaged 2.99 kills per rocket over 929 launches. Switch to sustained gunfire against scattered enemies.
+Single-weapon plans prioritize upgrades on that gun. The two heavy plans buy a shotgun first while saving. The mixed plans use the shotgun on wave 2, the rifle on waves 3 and 4 and buy the heavy as soon as funds allow afterward. The final plan targets groups near the player. It averaged 3.06 kills per rocket over 1,951 launches. Switch to sustained gunfire against scattered enemies.
 
-The support controller uses E with five nearby threats, or three while webbed. It calls Q when it sees eight lined up. Those fixed triggers spend a charge even if the group could fall to gunfire, so the results vary by wave. Only the limited-sight run restricts targeting to a small pool, a sweeping beam and brief lightning flashes. All 40 of those runs cleared the first wave.
+The support controller uses E with five nearby threats, or three while webbed. It calls Q when it sees eight lined up. Those fixed triggers spend a charge even if the group could fall to gunfire, so the results vary by wave. Only the limited-sight run restricts targeting to a small pool, a sweeping beam and brief lightning flashes. All 40 of those runs cleared the first wave. The open routes give more room to kite. With limited visibility, 27 runs cleared wave 4 in both versions. Five cleared wave 10 in the city, up from zero on the earlier street.
 
 ## Remains
 
-Recent bodies, severed pieces and broken armor use instanced meshes. Once settled, older pieces go into a fixed-size layer that stores surface color, depth, normals and roughness for the fixed camera angle. Lights still affect the old debris. Blood, footmarks and contact shadows use a separate ground texture. New piles can cover old ones. Nothing expires on a timer or on leaving the view. A new run or a return to the title clears the street.
+Recent bodies, severed pieces and broken armor use instanced meshes. Once settled, older pieces go into a fixed-size layer that stores surface color, depth, normals and roughness for the fixed camera angle. Lights still affect the old debris. Blood, footmarks and contact shadows use a separate ground texture. The renderer only keeps a neighborhood of sixteen squares on the GPU. It stores compact placement records for the rest of the city and redraws an old square as you approach it. New piles can cover old ones. Nothing expires on a timer or on leaving the view. A new run or a return to the title clears the street.
