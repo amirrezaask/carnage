@@ -4,6 +4,7 @@ pub struct Gun {
     pub capacity: u16,
     pub interval: f32,
     base: f32,
+    gain: f32,
     pub spread: f32,
     pub pellets: u16,
     pub muzzle: f32,
@@ -13,11 +14,13 @@ pub struct Gun {
 
 impl Gun {
     pub fn damage(self, level: u8) -> f32 {
-        self.base * (1. + 0.35 * f32::from(level.saturating_sub(1)))
+        // The last upgrades taper off, especially on high-rate and explosive guns.
+        let step = [0., 1., 1.88, 2.61, 3.2];
+        self.base * (1. + self.gain * step[usize::from(level.clamp(1, MAX_LEVEL) - 1)])
     }
 
     pub fn tracer_width(self, level: u8) -> f32 {
-        self.beam * (self.damage(level) / self.base)
+        self.beam * (1. + 0.35 * f32::from(level.clamp(1, MAX_LEVEL) - 1))
     }
 }
 
@@ -27,12 +30,17 @@ pub const MINIGUN: usize = 3;
 pub const ROCKET: usize = 4;
 pub const MAX_LEVEL: u8 = 5;
 
+pub const fn wave_size(wave: u32) -> usize {
+    20 + 14 * wave.saturating_sub(1) as usize
+}
+
 pub const GUNS: [Gun; 5] = [
     Gun {
         cost: 0,
         capacity: 15,
         interval: 0.24,
         base: 36.,
+        gain: 0.25,
         spread: 0.,
         pellets: 1,
         muzzle: 0.35,
@@ -42,9 +50,10 @@ pub const GUNS: [Gun; 5] = [
     Gun {
         cost: 180,
         capacity: 8,
-        interval: 0.70,
-        base: 32.,
-        spread: 0.32,
+        interval: 0.62,
+        base: 34.,
+        gain: 0.18,
+        spread: 0.225,
         pellets: 9,
         muzzle: 0.96,
         beam: 0.035,
@@ -55,6 +64,7 @@ pub const GUNS: [Gun; 5] = [
         capacity: 32,
         interval: 0.09,
         base: 30.,
+        gain: 0.20,
         spread: 0.018,
         pellets: 1,
         muzzle: 0.88,
@@ -66,7 +76,8 @@ pub const GUNS: [Gun; 5] = [
         capacity: 140,
         interval: 0.043,
         base: 24.,
-        spread: 0.075,
+        gain: 0.16,
+        spread: 0.061,
         pellets: 1,
         muzzle: 1.03,
         beam: 0.073,
@@ -77,6 +88,7 @@ pub const GUNS: [Gun; 5] = [
         capacity: 5,
         interval: 0.82,
         base: 200.,
+        gain: 0.15,
         spread: 0.,
         pellets: 1,
         muzzle: 1.03,
@@ -114,7 +126,7 @@ impl Default for Run {
         Self {
             phase: Phase::Combat,
             wave: 1,
-            remaining: 14,
+            remaining: wave_size(1),
             cash: 0,
             kills: 0,
             hp: 100,
@@ -132,7 +144,8 @@ impl Run {
         let cost = GUNS[slot].cost;
         match self.level[slot] {
             0 => cost,
-            n => (80 + cost / 4) * u32::from(n),
+            MAX_LEVEL => 0,
+            n => (110 + cost / 3) * [1, 2, 4, 7][usize::from(n - 1)],
         }
     }
     pub fn purchase(&mut self, slot: usize) -> bool {
@@ -169,8 +182,8 @@ impl Run {
         }
         self.phase = Phase::Combat;
         self.wave += 1;
-        self.remaining = 14 + 10 * (self.wave as usize - 1);
-        self.hp = 100.min(self.hp + 30);
+        self.remaining = wave_size(self.wave);
+        self.hp = 100.min(self.hp + 45);
         for (i, g) in GUNS.iter().enumerate() {
             if self.level[i] > 0 {
                 self.rounds[i] = g.capacity;
@@ -182,7 +195,7 @@ impl Run {
     }
     pub fn reward(&mut self) {
         self.kills += 1;
-        self.cash += 15;
+        self.cash += 10;
     }
     pub fn hit(&mut self, dmg: u16) -> bool {
         if self.phase != Phase::Combat || self.protection > 0. {

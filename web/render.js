@@ -5,7 +5,7 @@ import {Cast} from './actors.js'
 import {CAST,FIRST_WEAPON,SHOP,TITLE} from './runtime.js'
 import {prepareArmor,previewKit} from './armor.js'
 
-const pitch=.846
+import {PITCH as pitch,RemainsLayer} from './remains.js'
 const hyp=Math.SQRT1_2
 const forward=48*Math.cos(pitch)*hyp
 const up=48*Math.sin(pitch)
@@ -57,6 +57,9 @@ class Showcase {
 
 export async function makeView(canvas,progress) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+  if(__REVIEW__)renderer.debug.onShaderError=(gl,program,vert,frag)=>{
+    throw Error([gl.getProgramInfoLog(program),gl.getShaderInfoLog(vert),gl.getShaderInfoLog(frag)].join('\n'))
+  }
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1.13
   renderer.shadowMap.enabled=true
@@ -69,7 +72,7 @@ export async function makeView(canvas,progress) {
   const art=await loadArt(progress)
   prepareArmor(art)
   const yard=buildYard(scene,art,renderer)
-  const cast=new Cast(scene,art,yard)
+  const cast=new Cast(scene,art,yard,new RemainsLayer(scene,renderer,art))
   const preview=new Showcase(art,scene.environment)
   const view={width:31.5,height:18,zoom:31.5,target:21.5,preview,renderer,cast,lightning:true}
   let w=1,h=1

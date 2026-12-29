@@ -1,15 +1,17 @@
 import * as T from 'three'
 import {pose,rand} from './art.js'
 import {brush} from './stains.js'
-import {SPECIES} from './runtime.js'
+import {remains} from './remains.js'
 
 const pi=Math.PI,tau=2*pi
-const bodyLimit=768
+const recent=160
 const flecks=6144
 const speed=[1,1.34,1.12,1.16,1.55]
-const mass=[1,1.46,1.22,1.18]
-const chest=[.55,1.45,.76,.62]
-const settled=[.225,.25,.23,.26]
+const mass=[1,1.46,1.22,1.18,1.07,1.08,1.26,1.41]
+const chest=[.55,1.45,.76,.62,1.1,.42,.71,1.72]
+const settled=[.225,.25,.23,.26,.26,.21,.23,.39]
+const upright=kind=>kind===1||kind===7
+const steel=new T.Color(.52,.47,.42)
 const corpseTint=[new T.Color(.76,.38,.42),new T.Color(.59,.59,.27)]
 const fragmentTint=[new T.Color(.72,.58,.52),new T.Color(.43,.34,.34),new T.Color(.82,.33,.32),new T.Color(.52,.61,.62)]
 const rupture=[.24,.84,.46,.74,1]
@@ -44,7 +46,7 @@ function toss(random,w,index){
   const yaw=w.yaw+(organ||w.blast?random()*tau:fan*(.67+random()*.78)+(random()-.5)*.8)
   const impulse=(organ?.75+random()*1.8:.61+random()*.98)*w.force
   const flight=(.36+random()*.275)*(w.blast?1.18:1)
-  const height=organ?.068:[.164,.238,.14,.189][w.kind]
+  const height=organ?.068:[.164,.238,.14,.189,.221,.162,.18,.28][w.kind]
   const reach=organ?.68+random()*.65:1
   return {
     yaw,flight,reach,height,organ,
@@ -56,11 +58,11 @@ function toss(random,w,index){
 }
 
 export class Gore {
-  constructor(batch,ground,sprayMap=brush(48,'jet')){
+  constructor(batch,ground,layer,sprayMap=brush(48,'jet')){
     this.ground=ground
-    this.bodies=SPECIES.map(k=>batch(k+'Fallen',bodyLimit))
-    this.pieces=SPECIES.map(k=>[0,1,2].map(n=>batch(k+'_Part'+n,bodyLimit)))
-    this.organs=[0,1,2,3].map(i=>batch('Viscera'+i,bodyLimit))
+    this.layer=layer
+    this.live=remains(batch,512)
+    this.tracks=new Uint8Array(256*256)
     this.drops=batch(new T.Mesh(new T.IcosahedronGeometry(1,1),
       new T.MeshStandardMaterial({roughness:.24,metalness:.03})),flecks)
     const plane=new T.PlaneGeometry(1,1)
@@ -72,6 +74,8 @@ export class Gore {
   }
   reset(){
     this.ground.clear()
+    this.layer.clear()
+    this.tracks.fill(0)
     this.husks=[]
     this.hits=[]
     this.sequence=0
@@ -85,13 +89,10 @@ export class Gore {
     if(prev&&prev.foot===foot)return
     this.lastStep={x:s.x,y:s.y,foot}
     if(!prev)return
-    for(let i=this.husks.length-1;i>=0;i--){
-      const b=this.husks[i]
-      if((s.x-b.x)**2+(s.y-b.y)**2<1.17){
-        this.boots=7
-        this.acidBoots=b.acid
-        break
-      }
+    const print=this.tracks[Math.floor(s.x*4+128)+256*Math.floor(s.y*4+128)]
+    if(print){
+      this.boots=7
+      this.acidBoots=print===2
     }
     if(!this.boots)return
     const angle=Math.atan2(s.y-prev.y,s.x-prev.x)
@@ -125,12 +126,16 @@ export class Gore {
     for(let i=0;i<spills;i++)parts.push(toss(random,w,i+3))
     const remains={x,y,t,yaw,kind,seed,side,slide,skew,broken,gun,force,acid,parts}
     this.husks.push(remains)
-    if(this.husks.length>bodyLimit)this.husks.shift()
+    // Keep footprints working on old pools after all geometry has settled.
+    const gx=Math.floor(x*4+128),gy=Math.floor(y*4+128)
+    for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+      if(i*i+j*j<=18)this.tracks[gx+i+256*(gy+j)]=acid?2:1
+    }
     // Major kills cast a second spray and a drag mark on the opposite side.
     this.ground.add(x,y,yaw+(gun===4?pi:side*.86),size*.79,size*.75,false,seed+1)
     if(broken)this.ground.add(x,y,yaw-side*1.21,size*.71,size*.81,false,seed+2)
   }
-  scatter(b,age,shadow){
+  scatter(b,age,shadow,kit){
     for(let j=0;j<b.parts.length;j++){
       const p=b.parts[j]
       const u=Math.min(1,age/p.flight)
@@ -140,10 +145,10 @@ export class Gore {
       const y=b.y+p.dy*(u+drag)
       const z=chest[b.kind]*(1-u)+p.height*u+4*p.arc*u*(1-u)+.16*Math.sin(pi*slide)
       const variant=p.seed%4
-      const body=p.organ?this.organs[variant]:this.pieces[b.kind][j]
+      const body=p.organ?kit.organs[variant]:kit.pieces[b.kind][j]
       const a=p.yaw+pi+p.spin*(u+.05*slide)
       const roll=p.roll*u+p.spin*u
-      const pitch=(p.pitch+(b.kind===1&&!p.organ?1.32:0))*u
+      const pitch=(p.pitch+(upright(b.kind)&&!p.organ?1.32:0))*u
       body.add(pose(x,y,z,a,p.reach,p.reach,p.reach,pitch,roll),
         p.organ?fragmentTint[variant]:corpseTint[+b.acid])
       if(p.organ){
@@ -153,7 +158,8 @@ export class Gore {
         }
         continue
       }
-      shadow?.add(pose(x,y,.016,a,1.56,1,1,0,-pi/2))
+      if(kit===this.layer.kit)this.ground.mark(7,x,y,a,1.56,1,2)
+      else shadow?.add(pose(x,y,.016,a,1.56,1,1,0,-pi/2))
       if(u===1&&!p.settled){
         const s=(1.74+.12*j)*b.force
         this.ground.add(b.x+p.dx,b.y+p.dy,p.yaw,s,s*.57,false,p.seed,true)
@@ -162,29 +168,66 @@ export class Gore {
       }
     }
   }
+  armor(x,y,t,yaw,kind,bits){
+    if(!bits)return
+    const seed=++this.sequence
+    const random=rand(seed)
+    for(let i=0;i<2;i++)if(bits&(1<<i)){
+      // Shells are independent of their owner once the fasteners give way.
+      const a=yaw+(i?1:-1)*(.6+random()*1.14)
+      const reach=.68+random()*1.5
+      this.husks.push({x,y,t,kind,metal:i,yaw:a,dx:Math.cos(a)*reach,dy:Math.sin(a)*reach,
+        spin:random()>.5?tau:-tau,tilt:random()*.9-.45})
+    }
+  }
+  land(b,age,kit,shadow){
+    const {x,y,yaw,side,kind,skew,force,broken,acid}=b
+    if(b.metal!==undefined){
+      const f=Math.min(1,age/.66)
+      const roll=Math.min(1,Math.max(0,(age-.66)/.32))
+      const q=f+.23*roll*(2-roll)
+      const size=(b.metal?.37:.56)*mass[kind]
+      const px=x+b.dx*q,py=y+b.dy*q
+      const z=chest[kind]*(1-f)+f*size*.34+3.1*f*(1-f)+.14*Math.sin(pi*roll)
+      kit.scrap[b.metal].add(pose(px,py,z,yaw+b.spin*f,size*.82,size,size*.94,
+        b.tilt+b.spin*f,b.spin*f+roll*1.25),steel)
+      if(kit===this.layer.kit)this.ground.mark(7,px,py,yaw,1.3,1,2)
+      else shadow?.add(pose(px,py,.016,yaw,1.3,1,1,0,-pi/2))
+      return
+    }
+    this.scatter(b,age,shadow,kit)
+    if(broken)return
+    const tall=upright(kind)
+    const u=Math.min(1,age/(tall?.49:.355))
+    const thrown=1-(1-u)**2
+    const bounce=Math.sin(u*pi)*(.18+.21*(force-1))
+    const twist=thrown*(1.55+skew*.33)*side
+    const distance=thrown*b.slide
+    const px=x+Math.cos(yaw)*distance,py=y+Math.sin(yaw)*distance
+    const a=yaw+pi+skew*thrown
+    const tilt=tall?1.53*thrown:.17*thrown*skew
+    const roll=tall?.73*twist:twist
+    const shade=mass[kind]
+    if(kit===this.layer.kit)this.ground.mark(7,px,py,a,2.4*shade,1.42*shade,2)
+    else shadow?.add(pose(px,py,.014,a,2.4*shade,1.42*shade,1,0,-pi/2))
+    kit.bodies[kind].add(pose(px,py,settled[kind]*thrown+bounce,a,
+      1,1-thrown*(tall?.24:.31),1-.32*thrown,tilt,roll),corpseTint[+acid])
+  }
   draw(t,inSight,shadow){
+    // Commit settled meshes to a persistent world layer in small groups.
+    // Always settle off-camera kills, including those behind the player.
+    let saved=0
+    while(this.husks.length-saved>=recent+32 && t-this.husks[saved+31].t>1.12){
+      for(let j=0;j<32;j++)this.land(this.husks[saved++],2,this.layer.kit)
+      this.layer.save(32)
+    }
+    if(saved)this.husks.splice(0,saved)
     this.visible=0
-    for(let i=this.husks.length-1;i>=0;i--){
-      const b=this.husks[i]
-      const {x,y,yaw,side,kind,skew,force,broken,acid}=b
-      if(!inSight(x,y))continue
-      this.visible++
+    for(const b of this.husks){
       const age=Math.max(0,t-b.t)
-      this.scatter(b,age,shadow)
-      if(broken)continue
-      const u=Math.min(1,age/(kind===1?.49:.355))
-      const thrown=1-(1-u)**2
-      const bounce=Math.sin(u*pi)*(.18+.21*(force-1))
-      const twist=thrown*(1.55+skew*.33)*side
-      const distance=thrown*b.slide
-      const px=x+Math.cos(yaw)*distance,py=y+Math.sin(yaw)*distance
-      const a=yaw+pi+skew*thrown
-      const tilt=kind===1?1.53*thrown:.17*thrown*skew
-      const roll=kind===1?.73*twist:twist
-      const shade=mass[kind]
-      shadow?.add(pose(px,py,.014,a,2.4*shade,1.42*shade,1,0,-pi/2))
-      this.bodies[kind].add(pose(px,py,settled[kind]*thrown+bounce,a,
-        1,1-thrown*(kind===1?.24:.31),1-.32*thrown,tilt,roll),corpseTint[+acid])
+      const visible=inSight(b.x,b.y)
+      if(visible)this.visible++
+      if(visible||age<1.14)this.land(b,age,this.live,shadow)
     }
     for(const w of this.hits){
       const {x,y,yaw,acid,killed,seed,force}=w

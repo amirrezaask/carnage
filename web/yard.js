@@ -56,11 +56,12 @@ function surface(material,wet,stains,type='concrete') {
     }
     shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
       vec4 mask=texture2D(uStains,worldFloor/64.+.5);
-      float film=mask.a;
+      float film=max(0.,mask.a-mask.b);
       float acid=mask.g/(.0001+mask.g+mask.r);
       float pigment=.33+.73*(mask.r+mask.g);
       vec3 fluid=mix(vec3(.188,.0007,.005),vec3(.32,.44,.009),acid)*pigment;
       diffuseColor.rgb=mix(diffuseColor.rgb,fluid*(.67+diffuseColor.g*.36),film);
+      diffuseColor.rgb*=1.-mask.b;
       totalEmissiveRadiance+=fluid*film*(.092+.18*acid);
       metalnessFactor=mix(metalnessFactor,0.,film);
       roughnessFactor=mix(roughnessFactor,.19+.10*acid,film);`)

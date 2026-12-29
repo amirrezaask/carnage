@@ -3,4 +3,5 @@ pub mod arena;
 mod bridge;
 pub mod math;
 pub mod run;
+mod threat;
 pub mod weather;

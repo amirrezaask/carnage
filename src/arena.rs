@@ -1,5 +1,7 @@
 use crate::math::{Dice, V, v};
-use crate::run::{GUNS, Phase, RIFLE, ROCKET, Run, SHOTGUN};
+use crate::run::{GUNS, Phase, RIFLE, ROCKET, Run, SHOTGUN, wave_size};
+use crate::threat::Attack;
+pub use crate::threat::{Enemy, Kind, Rank};
 use crate::weather::Weather;
 use std::f32::consts::FRAC_1_SQRT_2;
 
@@ -8,44 +10,11 @@ pub const LIMIT: usize = 320;
 pub const DT: f32 = 1. / 120.;
 const HOME: V = v(18.25, 18.25);
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[repr(u8)]
-pub enum Kind {
-    Runner,
-    Brute,
-    Spitter,
-    Leaper,
-}
-
-pub struct Enemy {
-    pub pos: V,
-    pub kind: Kind,
-    pub hp: f32,
-    pub attack: f32,
-    pub leap: f32,
-    pub facing: V,
-    pub stride: f32,
-    pub hurt: f32,
-    pub id: u32,
-}
-
-impl Enemy {
-    pub fn new(pos: V, kind: Kind, wave: u32, id: u32) -> Self {
-        Self {
-            pos,
-            kind,
-            hp: if kind == Kind::Brute { 245. } else { 56. } + 3. * wave as f32,
-            attack: 0.,
-            leap: 0.,
-            facing: V::X,
-            stride: 0.,
-            hurt: 0.,
-            id,
-        }
-    }
-    fn radius(&self) -> f32 {
-        if self.kind == Kind::Brute { 0.76 } else { 0.43 }
-    }
+#[derive(Clone, Copy, Debug)]
+pub enum Payload {
+    Acid,
+    Rocket(f32),
+    Barb,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -53,7 +22,7 @@ pub struct Projectile {
     pub pos: V,
     pub dir: V,
     pub life: f32,
-    pub damage: f32,
+    pub payload: Payload,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -64,6 +33,9 @@ pub enum Effect {
     Blast(V),
     Acid(V),
     Hit(V),
+    Armor(V, V, u8, Kind),
+    Howl(V),
+    Barb(V),
 }
 
 #[derive(Default, Clone, Copy)]
@@ -163,7 +135,13 @@ impl Arena {
     }
 
     fn add(&mut self, pos: V, kind: Kind) {
-        let mut e = Enemy::new(pos, kind, self.run.wave, self.next_id);
+        let slot = wave_size(self.run.wave).saturating_sub(self.run.remaining);
+        let rank = if self.run.wave >= 3 {
+            Rank::choose(self.run.wave, slot, self.dice.roll(100))
+        } else {
+            Rank::Bare
+        };
+        let mut e = Enemy::new(pos, kind, self.run.wave, self.next_id).armored(rank);
         e.facing = (self.player - pos).unit();
         e.stride = self.dice.range(0., 1.);
         e.attack = self.dice.range(0., 0.28);
@@ -181,28 +159,14 @@ impl Arena {
         };
         // The first contacts arrive in sight. Later attackers stream from the
         // four edges and never materialize on top of a retreating player.
-        if self.run.wave == 1 && self.run.remaining >= 12 {
-            let up = match self.run.remaining {
-                14 => 6.7,
-                13 => 3.1,
-                _ => 4.8,
-            };
-            let x = match self.run.remaining {
-                14 => 2.7,
-                13 => -8.5,
-                _ => 9.,
-            };
+        let slot = wave_size(self.run.wave) - self.run.remaining;
+        if self.run.wave == 1 && slot < 3 {
+            let (x, up) = [(2.7, 6.7), (-8.5, 3.1), (9., 4.8)][slot];
             p = HOME + screen_space(x, up);
         } else if (p - self.player).sq() < 14. * 14. {
             p = p * -1.;
         }
-        let roll = self.dice.roll(100);
-        let kind = match roll {
-            0..=13 if self.run.wave >= 2 => Kind::Brute,
-            14..=27 if self.run.wave >= 3 => Kind::Spitter,
-            28..=42 if self.run.wave >= 4 => Kind::Leaper,
-            _ => Kind::Runner,
-        };
+        let kind = Kind::pick(self.run.wave, slot, self.dice.roll(100));
         self.add(p, kind);
         self.run.remaining -= 1;
     }
@@ -247,7 +211,7 @@ impl Arena {
                 pos: self.player,
                 dir: self.aim,
                 life: 1.75,
-                damage,
+                payload: Payload::Rocket(damage),
             });
             self.events
                 .push(Effect::Shot(start, start + self.aim, slot));
@@ -283,67 +247,59 @@ impl Arena {
             ));
             if let Some(index) = target {
                 let e = &mut self.foes[index];
-                e.hp -= damage;
+                let old = (e.rank(), e.hp);
+                e.strike(damage);
                 if !wounded[..usize::from(i)]
                     .iter()
                     .flatten()
-                    .any(|&(j, _)| j == index)
+                    .any(|&(j, _, _)| j == index)
                 {
-                    wounded[usize::from(i)] = Some((index, ray));
+                    wounded[usize::from(i)] = Some((index, ray, old));
                 }
-                e.hurt = 0.11;
             }
         }
-        for (index, ray) in wounded.into_iter().flatten() {
-            let e = &self.foes[index];
-            if e.hp > 0. {
-                self.events.push(Effect::Wound(e.pos, ray, slot, e.kind));
-            }
+        for (index, ray, old) in wounded.into_iter().flatten() {
+            report_impact(&mut self.events, &self.foes[index], old, ray, slot);
         }
         self.resolve_kills(slot, self.aim, None);
     }
 
     fn advance_enemies(&mut self) {
-        for e in &mut self.foes {
-            let before = e.pos;
-            let gap = self.player - e.pos;
-            let distance = gap.len();
-            e.attack -= DT;
-            e.hurt = (e.hurt - DT).max(0.);
-            let ranged = e.kind == Kind::Spitter;
-            if e.leap <= 0. {
-                e.facing = gap.unit();
+        let stragglers = self.run.remaining == 0 && self.foes.len() <= 4;
+        for i in 0..self.foes.len() {
+            let e = &mut self.foes[i];
+            let attack = e.advance(self.player, stragglers);
+            if (self.player - e.pos).sq() < (e.radius() + 0.36).powi(2) && self.run.hit(e.contact())
+            {
+                self.events.push(Effect::Hit(e.pos));
             }
-            if ranged && distance < 11.5 && e.attack <= 0. {
-                self.bolts.push(Projectile {
+            match attack {
+                None => {}
+                Some(Attack::Acid) => self.bolts.push(Projectile {
                     pos: e.pos + e.facing * 0.9,
                     dir: e.facing,
                     life: 2.6,
-                    damage: 0.,
-                });
-                e.attack = 2.;
-            }
-            if e.kind == Kind::Leaper && distance < 7. && e.attack <= 0. {
-                e.attack = 2.6;
-                e.leap = 0.86;
-            }
-            if e.leap > 0. {
-                e.leap = (e.leap - DT).max(0.);
-                if e.leap < 0.46 {
-                    e.pos = (e.pos + e.facing * (14. * DT)).limit(EDGE);
+                    payload: Payload::Acid,
+                }),
+                Some(Attack::Barbs) => {
+                    for theta in [-0.28, 0., 0.28] {
+                        self.bolts.push(Projectile {
+                            pos: e.pos + e.facing * 0.42,
+                            dir: e.facing.turn(theta),
+                            life: 1.75,
+                            payload: Payload::Barb,
+                        })
+                    }
                 }
-            } else if distance > if ranged { 8.5 } else { e.radius() } {
-                e.pos += e.facing * (DT * if e.kind == Kind::Brute { 1.65 } else { 3.05 });
-            }
-            let step = match e.kind {
-                Kind::Brute => 2.15,
-                Kind::Spitter => 2.45,
-                _ => 1.75,
-            };
-            e.stride = (e.stride + (e.pos - before).len() / step).fract();
-            let damage = if e.kind == Kind::Brute { 28 } else { 11 };
-            if distance < e.radius() + 0.36 && self.run.hit(damage) {
-                self.events.push(Effect::Hit(e.pos));
+                Some(Attack::Howl) => {
+                    let source = e.pos;
+                    self.events.push(Effect::Howl(source));
+                    for ally in &mut self.foes {
+                        if ally.kind != Kind::Bellower && (ally.pos - source).sq() <= 6.5 * 6.5 {
+                            ally.frenzy = 2.4;
+                        }
+                    }
+                }
             }
         }
         for i in 1..self.foes.len() {
@@ -371,35 +327,44 @@ impl Arena {
         let mut i = 0;
         while i < self.bolts.len() {
             let b = &mut self.bolts[i];
-            let rocket = b.damage > 0.;
-            b.pos += b.dir * (DT * if rocket { 48. } else { 6.2 });
+            let speed = match b.payload {
+                Payload::Rocket(_) => 48.,
+                Payload::Acid => 6.2,
+                Payload::Barb => 8.7,
+            };
+            b.pos += b.dir * (DT * speed);
             b.life -= DT;
             let gone = b.life <= 0. || b.pos.x.abs() >= EDGE || b.pos.y.abs() >= EDGE;
-            if rocket
-                && (gone
-                    || self
+            if let Payload::Rocket(damage) = b.payload {
+                if !gone
+                    && !self
                         .foes
                         .iter()
-                        .any(|e| (e.pos - b.pos).sq() < (e.radius() + 0.12).powi(2)))
-            {
+                        .any(|e| (e.pos - b.pos).sq() < (e.radius() + 0.12).powi(2))
+                {
+                    i += 1;
+                    continue;
+                }
                 let hit = self.bolts.swap_remove(i);
                 self.events.push(Effect::Blast(hit.pos));
                 for e in &mut self.foes {
-                    if (e.pos - hit.pos).sq() < 3.7 * 3.7 {
-                        e.hp -= hit.damage;
-                        e.hurt = 0.16;
-                        if e.hp > 0. {
-                            let outward = (e.pos - hit.pos).unit();
-                            self.events
-                                .push(Effect::Wound(e.pos, outward, ROCKET, e.kind));
-                        }
+                    let delta = e.pos - hit.pos;
+                    if delta.sq() < 3.7 * 3.7 {
+                        let old = (e.rank(), e.hp);
+                        e.strike(blast_damage(damage, delta.len()));
+                        report_impact(&mut self.events, e, old, delta.unit(), ROCKET);
                     }
                 }
                 self.resolve_kills(ROCKET, hit.dir, Some(hit.pos));
-            } else if !rocket && (gone || (self.player - b.pos).sq() < 0.55 * 0.55) {
+            } else if gone || (self.player - b.pos).sq() < 0.55 * 0.55 {
                 let hit = self.bolts.swap_remove(i);
-                self.events.push(Effect::Acid(hit.pos));
-                if !gone && self.run.hit(15) {
+                let barb = matches!(hit.payload, Payload::Barb);
+                self.events.push(if barb {
+                    Effect::Barb(hit.pos)
+                } else {
+                    Effect::Acid(hit.pos)
+                });
+                if !gone && self.run.hit(if barb { 9 } else { 15 }) {
                     self.events.push(Effect::Hit(hit.pos));
                 }
             } else {
@@ -430,7 +395,15 @@ impl Arena {
             self.spawn_timer -= DT;
             if self.spawn_timer <= 0. {
                 self.spawn();
-                self.spawn_timer = (0.38 / self.run.wave as f32).max(0.019);
+                // Send reinforcements in packs instead of dumping the entire
+                // wave at the perimeter before the first engagement.
+                let deployed = wave_size(self.run.wave) - self.run.remaining;
+                let pack = 9 + self.run.wave.min(14) as usize;
+                self.spawn_timer = if deployed.is_multiple_of(pack) {
+                    1.94
+                } else {
+                    (0.46 / self.run.wave as f32).clamp(0.091, 0.31)
+                };
             }
         }
         if self.trigger || c.firing {
@@ -483,15 +456,37 @@ impl Arena {
             {
                 continue;
             }
-            let k = match a.dice.roll(100) {
-                0..=13 => Kind::Brute,
-                14..=27 => Kind::Spitter,
-                28..=42 => Kind::Leaper,
-                _ => Kind::Runner,
-            };
+            let k = Kind::pick(wave, a.foes.len(), a.dice.roll(100));
+            a.run.remaining = wave_size(wave).saturating_sub(a.foes.len());
             a.add(p, k);
         }
-        a.run.remaining = (14 + 10 * (wave as usize - 1)).saturating_sub(a.foes.len());
+        a.run.remaining = wave_size(wave).saturating_sub(a.foes.len());
         a
+    }
+}
+
+fn blast_damage(damage: f32, distance: f32) -> f32 {
+    // Full damage on a direct hit, tapering to 20% at the blast perimeter.
+    damage * (1. - 0.8 * ((distance - 1.10) / 2.6).clamp(0., 1.))
+}
+
+fn report_impact(
+    events: &mut Vec<Effect>,
+    e: &Enemy,
+    (before, health): (Rank, f32),
+    ray: V,
+    slot: usize,
+) {
+    let after = e.rank();
+    if before != Rank::Bare {
+        events.push(Effect::Armor(
+            e.pos,
+            ray,
+            before.gear() ^ after.gear(),
+            e.kind,
+        ));
+    }
+    if e.hp < health && e.hp > 0. {
+        events.push(Effect::Wound(e.pos, ray, slot, e.kind));
     }
 }

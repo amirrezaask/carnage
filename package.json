@@ -7,7 +7,7 @@
     "html": "npm run build && python3 Tools/guard.py node Tools/offline.mjs",
     "mac": "python3 Tools/guard.py bash Tools/mac.sh",
     "dev": "node Tools/serve.mjs",
-    "test": "node --test Tests/*.test.mjs"
+    "test": "npm run build -- --review && node --test Tests/*.test.mjs"
   },
   "dependencies": {
     "three": "0.188.0"

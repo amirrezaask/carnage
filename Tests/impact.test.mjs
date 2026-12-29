@@ -1,14 +1,24 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Gore} from '../web/gore.js'
+import {remains} from '../web/remains.js'
+import {SPECIES} from '../web/runtime.js'
 
 function scene(){
   const marks=[]
-  const ground={clear(){marks.length=0},add(...args){marks.push(args)}}
-  const gore=new Gore(()=>({add(matrix){
-    assert.ok(matrix.elements.every(Number.isFinite))
-  }}),ground,null)
-  return {marks,gore}
+  const ground={clear(){marks.length=0},add(...args){marks.push(args)},mark(){}}
+  const batch=()=>({add(matrix){assert.ok(matrix.elements.every(Number.isFinite))}})
+  const pieces=[]
+  const layer={
+    kit:remains(key=>({add(matrix,color){
+      assert.ok(matrix.elements.every(Number.isFinite)&&color.isColor)
+      pieces.push(key)
+    }}),64),
+    save(n){this.total+=n},
+    clear(){this.total=pieces.length=0}
+  }
+  const gore=new Gore(batch,ground,layer,null)
+  return {marks,gore,pieces}
 }
 
 test('airborne drops land once and stay in the yard off camera',()=>{
@@ -28,28 +38,44 @@ test('airborne drops land once and stay in the yard off camera',()=>{
   assert.equal(marks.length,0)
 })
 
-test('bodies outlive a whole swarm, with a fixed memory ceiling',()=>{
-  const {marks,gore}=scene()
-  for(let i=0;i<320;i++)gore.impact(i%8,1,i,0,i%5,i%4,true)
-  gore.draw(3000,()=>true)
-  assert.equal(gore.visible,320)
-  assert.ok(marks.some(m=>m[5]))
-  assert.ok(marks.some(m=>!m[5]))
-  for(let i=320;i<1000;i++)gore.impact(i%8,1,3000,0,i%5,i%4,true)
-  assert.equal(gore.husks.length,768)
-  assert.equal(gore.hits.length,96)
-  gore.draw(3200,()=>true)
-  assert.equal(gore.visible,768)
+test('old bodies, severed pieces, armor and footprints survive a long run off camera',()=>{
+  const {marks,gore,pieces}=scene()
+  const count=4096
+  gore.armor(0,0,-1,0,1,3)
+  for(let i=0;i<count;i++){
+    const species=i%SPECIES.length
+    gore.impact(i===0?0:10+i%6,1,i,0,i===0?4:i%5,species,true)
+    if(i%32===31)gore.draw(i+2,()=>false)
+  }
+  gore.draw(6200,()=>true)
+  assert.equal(gore.visible+gore.layer.total,count+2)
+  assert.ok(gore.visible<192)
+  assert.equal(gore.hits.length,0)
+  assert.ok(marks.some(m=>m[5])&&marks.some(m=>!m[5]))
+  assert.ok(pieces.includes('Plate')&&pieces.includes('Mask'))
+  for(const name of SPECIES){
+    assert.ok(pieces.includes(name+'Fallen'))
+    for(let i=0;i<3;i++)assert.ok(pieces.includes(name+'_Part'+i))
+  }
+  const n=pieces.length
+  gore.draw(16000,()=>true)
+  assert.equal(pieces.length,n)
+  const prints=[]
+  gore.ground.mark=(...args)=>prints.push(args)
+  gore.footsteps({moving:true,x:0,y:0,gait:0})
+  gore.footsteps({moving:true,x:0,y:1,gait:.5})
+  assert.equal(prints.length,1)
   gore.reset()
-  assert.equal(gore.husks.length,0)
+  assert.equal(gore.husks.length+gore.layer.total,0)
   assert.equal(marks.length,0)
+  assert.ok(gore.tracks.every(v=>v===0))
 })
 
-test('rockets split all four species and walking through blood leaves a short trail',()=>{
+test('rockets split all species and walking through blood leaves a short trail',()=>{
   const {gore}=scene()
   const prints=[]
   gore.ground.mark=(...args)=>prints.push(args)
-  for(let k=0;k<4;k++){
+  for(let k=0;k<SPECIES.length;k++){
     gore.impact(k*2,0,1,0,4,k,true,false,5)
     assert.equal(gore.husks[k].parts.filter(p=>!p.organ).length,3)
   }

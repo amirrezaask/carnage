@@ -30,7 +30,7 @@ export function demonstration(sim,i){
   let dx=0,dy=0
   const t=i/30
   if(i>5){
-    const theta=Math.PI/2+.54*t
+    const theta=2.8+.67*t
     dx=Math.cos(theta)
     dy=Math.sin(theta)
   }
@@ -86,10 +86,41 @@ async function checkNative(ctx,trial,send){
     await frame()
     await frame()
     await send({shot:name})
-    await send({log:name+'   '+view.cast.visibleCount+' active on screen, '+view.cast.gore.visible+' nearby bodies, '+view.cast.yard.stains.count+' floor marks'})
+    await send({log:name+'   '+view.cast.visibleCount+' active on screen, '+view.cast.gore.visible+' recent, '+view.cast.gore.layer.total+' settled, '+view.cast.yard.stains.count+' floor marks'})
   }
   await send({log:'Ready '+canvas.width+' × '+canvas.height+' / '+trial})
   if(trial==='clip'||trial==='mix')return record(ctx,send,trial==='clip')
+  if(trial==='persistence'){
+    sim.action(DEPLOY,1803)
+    const s=sim.tick(),g=view.cast.gore
+    view.zoom=view.target=21.5
+    step(0)
+    await shot('Clean')
+    for(let i=0;i<16;i++){
+      const x=(i%4-1.5)*3.65,y=(Math.floor(i/4)-1.5)*3.25
+      g.impact(s.x+(x+y)*.707,s.y+(y-x)*.707,-2,i*1.86,i%5,i%SPECIES.length,true)
+    }
+    step(0)
+    await shot('Fresh')
+    const dice=rand(276)
+    for(let i=0;i<1024;i++){
+      g.impact(-27+26*dice(),-27+24*dice(),-2,i*2.39,i%5,i%SPECIES.length,true,false,5)
+      if(i%16===15)step(0)
+    }
+    step(0)
+    if(g.husks.length+g.layer.total!==1040)throw Error('Missing remains')
+    await shot('Returned')
+    g.layer.surface.visible=false
+    step(0)
+    await shot('BloodOnly')
+    g.layer.surface.visible=true
+    returnHome()
+    sim.action(DEPLOY,1803)
+    step(0)
+    if(g.husks.length||g.layer.total||g.ground.count)throw Error('Run did not reset')
+    await shot('Reset')
+    return
+  }
   if(trial==='armor'){
     for(let i=1;i<=SPECIES.length;i++){
       for(const level of [1,2,3]){
@@ -142,7 +173,7 @@ async function benchmark({sim,view,step},send,remains){
     const r=rand(671)
     const g=view.cast.gore
     for(let i=0;i<320;i++){
-      g.impact(6+22*r(),6+22*r(),-2,r()*Math.PI*2,i%5,i%4,true,false,5)
+      g.impact(6+22*r(),6+22*r(),-2,r()*Math.PI*2,i%5,i%SPECIES.length,true,false,5)
       if(i%20===19){
         g.draw(0,()=>false)
         view.cast.yard.stains.flush()
@@ -164,7 +195,7 @@ async function benchmark({sim,view,step},send,remains){
   }
   const mean=k=>Math.round(stats.reduce((a,s)=>a+s[k],0)/stats.length*100)/100
   const slow=stats.flatMap(({dt,cpu},i)=>dt>29?[[i,Math.round(dt),Math.round(cpu)]]:[])
-  await send({log:JSON.stringify({frames:stats.length,fps:1000/mean('dt'),nearbyRemains:view.cast.gore.visible,
+  await send({log:JSON.stringify({frames:stats.length,fps:1000/mean('dt'),nearbyRemains:view.cast.gore.visible,settled:view.cast.gore.layer.total,
     slowFrames:slow.length,examples:slow.slice(0,8),meanSubmit:mean('cpu'),
     p95:stats.map(s=>s.dt).sort((a,b)=>a-b)[Math.floor(stats.length*.95)],meanVisible:mean('n'),
     minVisible:Math.min(...stats.map(s=>s.n)),meanTriangles:mean('triangles'),meanCalls:mean('calls')})})

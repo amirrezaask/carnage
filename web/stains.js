@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Batch,paint,rand} from './art.js'
+import {Batch,paint,rand,softSpot} from './art.js'
 
 const turn=2*Math.PI
 
@@ -55,7 +55,7 @@ export function brush(seed,mode){
   })
 }
 
-const stainTint=[new T.Color(1,0,0),new T.Color(0,1,0)]
+const stainTint=[new T.Color(1,0,0),new T.Color(0,1,0),new T.Color(0,0,1)]
 const stamp=new T.Object3D()
 function sole(){
   return paint(128,c=>{
@@ -85,9 +85,10 @@ export class Stains {
     const size=Math.min(renderer.capabilities.maxTextureSize,window.innerWidth<760?2048:4096)
     this.target=new T.WebGLRenderTarget(size,size,{depthBuffer:false,stencilBuffer:false})
     this.texture=this.target.texture
-    this.brushes=Array.from({length:7},(_,i)=>{
+    this.brushes=Array.from({length:8},(_,i)=>{
       const material=new T.MeshBasicMaterial({
-        map:i===6?sole():brush(i*77+16,i<3?'pool':'jet'),
+        map:i===7?softSpot():i===6?sole():brush(i*77+16,i<3?'pool':'jet'),
+        opacity:i===7?.64:1,
         depthTest:false,depthWrite:false,transparent:true,toneMapped:false
       })
       return new Batch(this.scene,new T.Mesh(new T.PlaneGeometry(1,1),material),768,false)
@@ -104,6 +105,7 @@ export class Stains {
     this.mark((pool?0:3)+seed%3,x,y,a,w,h,acid)
   }
   mark(index,x,y,a,w,h,acid){
+    if(this.brushes[index].count===this.brushes[index].capacity)this.flush()
     stamp.position.set(x,y,0)
     stamp.rotation.z=a
     stamp.scale.set(w,h,1)

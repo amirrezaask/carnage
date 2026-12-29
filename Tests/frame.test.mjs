@@ -1,9 +1,9 @@
-import {clearWave} from '../web/review.js'
+import {clearWave,demonstration} from '../web/review.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {createSimulation,TITLE,COMBAT,DEPLOY,EQUIP,HOME,RELOAD,BUY} from '../web/runtime.js'
-const wasm=await readFile(new URL('../target/wasm32-unknown-unknown/release/carnage.wasm',import.meta.url))
+import {createSimulation,TITLE,COMBAT,DEPLOY,EQUIP,HOME,RELOAD,BUY,ACTOR_SIZE,EVENT_SIZE,SPECIES} from '../web/runtime.js'
+const wasm=await readFile(new URL('../dist/review/carnage.wasm',import.meta.url))
 test('browser memory view, events and commands',async()=>{
   const {state:s,action,tick}=await createSimulation(wasm)
   assert.equal(s.phase,TITLE)
@@ -30,7 +30,7 @@ test('browser memory view, events and commands',async()=>{
 })
 test('repeatable 240-actor stress frame in review builds',async t=>{
   const {action,tick}=await createSimulation(wasm)
-  if(!action(102))return t.skip('review feature disabled')
+  assert.ok(action(102))
   const s=tick()
   assert.equal(s.count,240)
   assert.equal(s.wave,25)
@@ -51,21 +51,53 @@ test('full first wave, paid shotgun, upgrade, and next deployment',async()=>{
     assert.equal(s.phase,2)
   }
   clear()
-  assert.equal(s.kills,14)
-  assert.equal(s.cash,210)
+  assert.equal(s.kills,20)
+  assert.equal(s.cash,200)
   assert.equal(action(BUY,1),true)
   assert.equal(action(5),true)
   tick()
   assert.equal(s.wave,2)
   assert.equal(s.slot,1)
-  assert.equal(s.cash,30)
+  assert.equal(s.cash,20)
   const width=s.guns[1].width
   clear()
   assert.equal(action(BUY,1),true)
   tick()
-  assert.equal(s.cash,265)
+  assert.equal(s.cash,190)
   assert.equal(s.guns[1].level,2)
   assert.ok(Math.abs(s.guns[1].width/width-1.35)<.0001)
   assert.equal(action(5),true)
   assert.equal(tick().wave,3)
+})
+
+test('wave 14 transmits all species, breakable gear, attacks and weapon changes',async()=>{
+  const sim=await createSimulation(wasm)
+  assert.ok(sim.action(105))
+  const s=sim.tick()
+  const species=new Set(),ranks=new Set(),effects=new Set(),weapons=new Set()
+  let lostPlate=false,lostMask=false
+  for(let i=0;i<480;i++){
+    sim.tick(1/30,...demonstration(sim,i))
+    assert.ok(s.raw.every(Number.isFinite))
+    for(let j=s.actorsAt;j<s.boltsAt;j+=ACTOR_SIZE){
+      species.add(s.raw[j+4]); ranks.add(s.raw[j+10])
+    }
+    for(let j=s.eventsAt;j<s.raw.length;j+=EVENT_SIZE){
+      effects.add(s.raw[j])
+      if(s.raw[j]===0)weapons.add(s.raw[j+5])
+      if(s.raw[j]===6){
+        lostPlate||=Boolean(s.raw[j+5]&1)
+        lostMask||=Boolean(s.raw[j+5]&2)
+      }
+    }
+  }
+  assert.equal(s.phase,COMBAT)
+  assert.equal(s.wave,14)
+  assert.equal(s.kills+s.remaining,202)
+  assert.ok(s.kills>40)
+  assert.equal(species.size,SPECIES.length)
+  assert.deepEqual(ranks,new Set([1,2,3]))
+  assert.ok(lostPlate&&lostMask)
+  assert.deepEqual(weapons,new Set([1,2,3,4]))
+  assert.ok(effects.has(7)&&effects.has(8))
 })

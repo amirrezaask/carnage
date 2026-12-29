@@ -1,7 +1,7 @@
 //! One producer and one synchronous browser consumer. The view of our float
 //! buffer is valid until the next call into the module. JavaScript reacquires
 //! it each frame in case WebAssembly memory has grown.
-use crate::arena::{Arena, Controls, Effect};
+use crate::arena::{Arena, Controls, Effect, Payload};
 use crate::math::{V, v};
 use crate::run::{GUNS, Phase};
 use std::cell::RefCell;
@@ -73,14 +73,21 @@ impl Session {
                 e.facing.y,
                 e.kind as u8 as f32,
                 e.stride,
-                e.leap,
+                e.windup,
                 e.hurt,
                 e.id as f32,
-                e.attack,
+                e.rush,
+                e.rank() as u8 as f32,
+                e.frenzy,
             ]);
         }
         for b in &a.bolts {
-            f.extend_from_slice(&[b.pos.x, b.pos.y, b.dir.x, b.dir.y, b.damage, b.life]);
+            let kind = match b.payload {
+                Payload::Acid => 0.,
+                Payload::Rocket(_) => 1.,
+                Payload::Barb => 2.,
+            };
+            f.extend_from_slice(&[b.pos.x, b.pos.y, b.dir.x, b.dir.y, kind, b.life]);
         }
         for event in &a.events {
             let (id, origin, vector, slot, kind) = match *event {
@@ -90,6 +97,9 @@ impl Session {
                 Effect::Blast(p) => (3, p, V::ZERO, 0, 0),
                 Effect::Acid(p) => (4, p, V::ZERO, 0, 0),
                 Effect::Hit(p) => (5, p, V::ZERO, 0, 0),
+                Effect::Armor(p, d, pieces, kind) => (6, p, d, usize::from(pieces), kind as u8),
+                Effect::Howl(p) => (7, p, V::ZERO, 0, 0),
+                Effect::Barb(p) => (8, p, V::ZERO, 0, 0),
             };
             f.extend_from_slice(&[
                 id as f32,

@@ -1,17 +1,19 @@
 import * as T from 'three'
 import {Batch,pose} from './art.js'
 import {Gore} from './gore.js'
+import {Armor} from './armor.js'
+import {PITCH} from './remains.js'
 import {streak,tracerTransform} from './tracers.js'
 import {SPECIES,GUNS,ACTOR_SIZE,BOLT_SIZE,EVENT_SIZE,TITLE} from './runtime.js'
 
 const pi=Math.PI, tau=2*pi
-const white=new T.Color(1,1,1),burn=new T.Color(2.2,.39,.27)
+const white=new T.Color(1,1,1),burn=new T.Color(2.2,.39,.27),enraged=new T.Color(1.7,.7,.54)
 const plane=new T.PlaneGeometry(1,1), ball=new T.IcosahedronGeometry(1,1)
 const flat=(x,y,h,r,a,b=a)=>pose(x,y,h,r,a,b,1,0,-pi/2)
 const offsets=[.23,.42,.37,.44,.37]
 const solid=(geo,props)=>new T.Mesh(geo,new T.MeshBasicMaterial(props))
 export class Cast {
-  constructor(scene,art,yard){
+  constructor(scene,art,yard,layer){
     this.scene=scene;this.art=art;this.yard=yard
     this.groups=[]
     const batch=(source,cap,shadow=false,override=null)=>{
@@ -21,6 +23,7 @@ export class Cast {
     }
     this.walk=SPECIES.map(k=>art[k+'Motion'].map(m=>batch(m,320,true)))
     this.stand=SPECIES.map(k=>batch(art[k],320,true))
+    this.armor=new Armor(art,batch)
 
     this.hero=[art.Operator,...art.OperatorMotion].map(m=>{
       // Clone only the transforms. Geometry and all PBR maps remain shared.
@@ -32,7 +35,7 @@ export class Cast {
     })
     this.muzzle=batch(art.Muzzle,2)
     this.shells=batch(art.Case,180)
-    this.gore=new Gore((source,n)=>batch(typeof source==='string'?art[source]:source,n),yard.stains)
+    this.gore=new Gore((source,n)=>batch(typeof source==='string'?art[source]:source,n),yard.stains,layer)
     this.shadow=batch(solid(plane,{map:yard.glow,color:0x030308,transparent:true,opacity:.93,depthWrite:false}),2750)
     this.ammo=batch(new T.Mesh(ball,new T.MeshStandardMaterial({
       color:0x9aca31,emissive:0x58730c,emissiveIntensity:.75,roughness:.17
@@ -43,16 +46,22 @@ export class Cast {
     this.spark=batch(streak(),128)
     this.flare=batch(solid(plane,{map:yard.glow,color:0xff9a32,transparent:true,opacity:.91,
       blending:T.AdditiveBlending,depthWrite:false}),12)
-    this.warning=batch(solid(new T.BoxGeometry(1,1,1),{color:0xff8e47}),160)
+    const dash=new T.BoxGeometry(1,1,1)
+    this.warning=batch(solid(dash,{color:0xff9d47}),1280)
+    this.shards=batch(solid(dash,{color:0xffd98e}),1024)
+    this.barbs=batch(solid(ball,{color:0xff5421}),480)
+    this.ripple=batch(solid(new T.RingGeometry(.976,1,72),{
+      color:0xff4423,transparent:true,opacity:.73,depthWrite:false,blending:T.AdditiveBlending
+    }),160)
     this.reset()
   }
   reset(){
-    this.gore.reset();this.traces=[];this.hot=[];this.cases=[]
+    this.gore.reset();this.traces=[];this.hot=[];this.cases=[];this.chips=[];this.howls=[]
     this.burst=null;this.yard.flash.intensity=0;this.kick=0
   }
   read(state,audio){
     const f=state.raw,t=state.time
-    let shot=false,hit=false
+    let shot=false,hit=false,metal=false
     for(let j=state.eventsAt;j<f.length;j+=EVENT_SIZE){
       const what=f[j],x=f[j+1],y=f[j+2],dx=f[j+3],dy=f[j+4],gun=f[j+5],kind=f[j+6]
       const yaw=Math.atan2(dy,dx)
@@ -78,6 +87,14 @@ export class Cast {
       }else if(what===3){this.hot.push({x,y,t});audio.play('thump',1.1,.78);this.kick=1.2}
       else if(what===4)this.gore.impact(x,y,t,0,0,2,false,true)
       else if(what===5)audio.play('snarl',.48)
+      else if(what===6){
+        // The payload is a bit mask here. A single blast can throw both pieces.
+        this.gore.armor(x,y,t,yaw,kind,gun)
+        this.chips.push({x,y,t,height:[.76,1.85,.64,.87,1.2,.46,.74,2.1][kind],yaw,broken:gun>0})
+        if(!metal){audio.play('lock',gun?.56:.19,gun?1.31:1.76);metal=true}
+      }else if(what===7){
+        this.howls.push({x,y,t});audio.play('snarl',.68,.7)
+      }else if(what===8)this.chips.push({x,y,t,height:.14,yaw,broken:false})
     }
   }
   update(s,dt,audio,width,height){
@@ -100,37 +117,55 @@ export class Cast {
     this.shadow.add(flat(s.x,s.y,.018,face,2.1,1.35))
     this.visibleCount=0
     for(let j=s.actorsAt;j<s.boltsAt;j+=ACTOR_SIZE){
-      const x=f[j],y=f[j+1],k=f[j+4],leap=f[j+6],hurt=f[j+7],id=f[j+8]
+      const x=f[j],y=f[j+1],k=f[j+4],tell=f[j+6],hurt=f[j+7],id=f[j+8]
+      const rush=f[j+9],rank=f[j+10],frenzy=f[j+11]
       if(!inSight(x,y))continue
       const a=Math.atan2(f[j+3],f[j+2])
       const sx=(x-s.x-y+s.y)*Math.SQRT1_2
-      const sy=(x-s.x+y-s.y)*Math.SQRT1_2*Math.sin(.846)
+      const sy=(x-s.x+y-s.y)*Math.SQRT1_2*Math.sin(PITCH)
       if(Math.abs(sx)<width*.5 && Math.abs(sy)<height*.5)this.visibleCount++
-      const jump=leap>0&&leap<.46?1.3*Math.sin(pi*leap/.46):0
+      const jump=k===3&&rush>0?1.3*Math.sin(pi*rush/.46):0
       const gait=f[j+5]
-      const resting=s.phase===TITLE||leap>.46||(k===2&&(x-s.x)**2+(y-s.y)**2<74)
-      const body=resting?this.stand[k]:this.walk[k][Math.floor(gait*12)%12]
+      const resting=s.phase===TITLE||tell>0||(k===2&&(x-s.x)**2+(y-s.y)**2<74)
+      const frame=resting?12:Math.floor(gait*12)%12
+      const body=resting?this.stand[k]:this.walk[k][frame]
       const scale=.94+((id*17)%19)*.0065
       const breathing=resting?.018*Math.sin(t*2.7+id):0
-      const h=scale+breathing-(leap>.46?.16:0)
-      body.add(pose(x,y,jump,a,scale,h,scale,-hurt*.87),hurt>.06?burn:white)
-      const r=k===1?2.2:1.45
+      const h=scale+breathing-(tell>0&&k!==7?.16:0)
+      const transform=pose(x,y,jump,a,scale,h,scale,-hurt*.87-(tell>0&&k===6?.12:0))
+      body.add(transform,hurt>.06?burn:frenzy>0?enraged:white)
+      this.armor.add(k,frame,rank,transform)
+      const r=[1.45,2.2,1.48,1.56,1.59,1.72,1.95,1.85][k]
       this.shadow.add(flat(x,y,.017,a,r*1.5-jump*.6,r-jump*.36))
-      if(leap>.46){
+      if(tell>0&&k===3){
         const tx=x+f[j+2]*2.05,ty=y+f[j+3]*2.05
         for(const sign of [-1,1]){
           const q=a+sign*.42
           this.warning.add(pose(tx-.32*Math.cos(q),ty-.32*Math.sin(q),.052,q,.69,.018,.036))
         }
+      }else if(tell>0&&k===6){
+        for(let i=0;i<8;i++){
+          const d=1.94+i*1.04
+          this.warning.add(pose(x+Math.cos(a)*d,y+Math.sin(a)*d,.052,a,.6,.018,.045+.04*(1-tell)))
+        }
+      }else if(tell>0&&k===5){
+        for(const q of [a-.28,a,a+.28]){
+          this.barbs.add(pose(x+1.6*Math.cos(q),y+1.6*Math.sin(q),.33,q,.34,.044,.044))
+        }
+      }else if(tell>0&&k===7){
+        this.ripple.add(flat(x,y,.06,a,1.16+.63*Math.sin(t*14)))
       }
     }
     for(let j=s.boltsAt;j<s.eventsAt;j+=BOLT_SIZE){
-      const x=f[j],y=f[j+1],isRocket=f[j+4]>0,a=Math.atan2(f[j+3],f[j+2])
-      if(isRocket){
+      const x=f[j],y=f[j+1],payload=f[j+4],a=Math.atan2(f[j+3],f[j+2])
+      if(payload===1){
         const width=s.guns[4].width
         this.fire.add(pose(x,y,.87,a,.41,width*.66,width*.66))
         this.spark.add(pose(x-f[j+2]*1.17,y-f[j+3]*1.17,.87,a,2.4,width,1))
         this.flare.add(flat(x,y,.86,a,2.5,1.26))
+      }else if(payload===2){
+        this.barbs.add(pose(x,y,.72,a,.41,.068,.068))
+        this.shards.add(pose(x+f[j+2]*.23,y+f[j+3]*.23,.72,a,.31,.05,.05))
       }else {
         this.ammo.add(pose(x,y,.65,a,.2,.117,.117))
         this.aura.add(flat(x,y,.64,a,1.32,.82))
@@ -165,6 +200,18 @@ export class Cast {
     }
     this.gore.draw(time,inSight,this.shadow)
     this.gore.footsteps(s)
+    while(this.chips.length&&time-this.chips[0].t>.25)this.chips.shift()
+    for(const c of this.chips){
+      const u=(time-c.t)*4
+      for(let i=0;i<(c.broken?17:6);i++){
+        const a=c.yaw+2.4*i,r=u*(.4+i%5*.38)
+        const z=c.height+u*(i%7*.25-.51)-u*u*1.1
+        if(z>.025)this.shards.add(pose(c.x+Math.cos(a)*r,c.y+Math.sin(a)*r,z,a,
+          (1-u)*.27,.022,.023,.24*(i%6-3)-u))
+      }
+    }
+    while(this.howls.length&&time-this.howls[0].t>.53)this.howls.shift()
+    for(const p of this.howls)this.ripple.add(flat(p.x,p.y,.058,0,.4+11.5*(time-p.t)))
     for(const c of this.cases){
       const dt=Math.min(.77,time-c.t)
       this.shells.add(pose(c.x+1.56*Math.cos(c.a)*dt,c.y+1.56*Math.sin(c.a)*dt,
