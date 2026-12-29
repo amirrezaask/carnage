@@ -56,14 +56,23 @@ final class Game: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         config.preferences.inactiveSchedulingPolicy = .none
         config.userContentController.addScriptMessageHandler(checker, contentWorld: .page, name: "check")
         url = root.appending(queryItems: [URLQueryItem(name: "trial", value: checker.mode)])
-        rect = NSRect(x: 0, y: 0, width: 960, height: 540)
+        let size: NSSize = switch checker.mode {
+        case "phone": NSSize(width: 390, height: 844)
+        case "compact": NSSize(width: 320, height: 568)
+        case "landscape": NSSize(width: 844, height: 390)
+        case "desktop": NSSize(width: 1280, height: 720)
+        default: NSSize(width: 960, height: 540)
+        }
+        rect = NSRect(origin: .zero, size: size)
         #endif
 
         installMenu()
         window = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         window.title = "Carnage"
+        #if !REVIEW
         window.contentMinSize = NSSize(width: 800, height: 500)
+        #endif
         window.isReleasedWhenClosed = false
         window.backgroundColor = NSColor(srgbRed: 0.033, green: 0.05, blue: 0.063, alpha: 1)
         window.center()

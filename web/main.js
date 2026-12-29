@@ -1,4 +1,4 @@
-import {createSimulation,TITLE,COMBAT,SHOP,DEAD,HOME,DEPLOY,EQUIP,RELOAD,BUY,NEXT,CAST,WEAPONS,SPECIES,FIRST_WEAPON} from './runtime.js'
+import {createSimulation,TITLE,COMBAT,SHOP,DEAD,HOME,DEPLOY,EQUIP,RELOAD,BUY,NEXT,AIRSTRIKE,SHOCKWAVE,CAST,WEAPONS,SPECIES,FIRST_WEAPON} from './runtime.js'
 import {binary} from './art.js'
 import {makeView} from './render.js'
 import {Sound} from './sound.js'
@@ -38,7 +38,7 @@ function loadProgress(){
 async function boot(){
   const canvas=el('world')
   const sim=await createSimulation(await binary('carnage.wasm'))
-  const view=await makeView(canvas,sim.wrecks,f=>{
+  const view=await makeView(canvas,sim.wrecks,sim.rules,f=>{
     el('progress').style.width=Math.round(f*98)+'%'
     text('load-text',f<.45?'Loading Mercer Street':f<.94?'Preparing the swarm':'Starting the renderer')
   })
@@ -51,6 +51,7 @@ async function boot(){
   }
   let screen='loading',paused=false,guide=-1,slot=1,spin=0,spinOn=true
   let mouseX=innerWidth*.69,mouseY=innerHeight*.47,firing=false,click=false,drag=null
+  let lastStickAim=null
   let previous=performance.now(),lastUI='',lastPhase=TITLE
   const keys=new Set(),sticks={stick:[0,0],trigger:[0,0]}
   const clearInput=()=>{
@@ -115,7 +116,7 @@ async function boot(){
   function deploy(){
     if(guide>=0||!action(DEPLOY,Math.floor(Math.random()*4294967296)))return
     clearInput()
-    view.cast.reset();tick()
+    view.cast.reset();tick();lastStickAim=null
     mouseX=innerWidth*.69;mouseY=innerHeight*.47
     lastPhase=COMBAT;paused=false;setScreen('combat');previous=performance.now()
   }
@@ -152,6 +153,8 @@ async function boot(){
     music:()=>{audio.music=!audio.music;refreshOptions()},
     effects:()=>{audio.effects=!audio.effects;refreshOptions()},
     light:()=>{view.lightning=!view.lightning;refreshOptions()},
+    air:()=>!paused&&action(AIRSTRIKE),
+    shock:()=>!paused&&action(SHOCKWAVE),
     reload:()=>action(RELOAD),
     change:()=>{for(let j=1;j<=5;j++){if(action(EQUIP,(s.slot+j)%5))break}}
   }
@@ -188,6 +191,8 @@ async function boot(){
     if(e.code==='KeyP'||e.code==='Escape')return pause(!paused)
     if(paused)return
     if(e.code==='Space'&&s.phase===SHOP)return nextWave()
+    if(e.code==='KeyQ')return jobs.air()
+    if(e.code==='KeyE')return jobs.shock()
     if(e.code==='KeyR')action(RELOAD)
     if(/^Digit[1-5]$/.test(e.code))select(Number(e.code.slice(5))-1)
   }
@@ -199,7 +204,7 @@ async function boot(){
     else audio.ctx?.resume().catch(()=>{})
   })
   addEventListener('pointerdown',()=>audio.start(),{capture:true})
-  const point=e=>{mouseX=e.clientX;mouseY=e.clientY}
+  const point=e=>{mouseX=e.clientX;mouseY=e.clientY;lastStickAim=null}
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0)return
     point(e)
@@ -260,6 +265,17 @@ async function boot(){
       b.lastElementChild.textContent=it.level?((i===s.slot?'✓  ':'')+'LV '+it.level):money(it.price)
     })
   }
+  function charge(id,name){
+    const time=s[id],b=el(id),left=Math.ceil(time)
+    if(b.disabled!==(time>0))b.disabled=time>0
+    const display=left?Math.floor(left/60)+':'+fmt(left%60):name
+    if(el(id+'-label').textContent!==display){
+      text(id+'-label',display)
+      b.setAttribute('aria-label',name+(left?' recharging, '+left+' seconds':' ready'))
+    }
+    const progress=(1-time/sim.rules[id]).toFixed(3)
+    if(progress!==b.style.getPropertyValue('--charge'))b.style.setProperty('--charge',progress)
+  }
   function hud(){
     if(s.phase!==lastPhase){
       lastPhase=s.phase
@@ -275,6 +291,9 @@ async function boot(){
     el('damage').style.opacity=s.phase===COMBAT?String(Math.min(s.immunity*1.65+(s.hp<24?.12:0),.9)):'0'
     if(s.phase===SHOP)updateShop()
     if(s.phase!==COMBAT)return
+    charge('air','Airstrike')
+    charge('shock','Shockwave')
+    el('webbed').hidden=s.webbed<=0
     text('wave-num','WAVE '+fmt(s.wave));text('targets',s.remaining+' LEFT')
     text('hp',s.hp);el('bar').style.width=s.hp+'%'
     const g=s.guns[s.slot]
@@ -295,7 +314,8 @@ async function boot(){
       const right=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+stick[0]
       const [tx,ty]=sticks.trigger
       const touch=tx*tx+ty*ty>.09
-      const [ax,ay]=touch?[tx-ty,-tx-ty]:view.aim(mouseX,mouseY)
+      if(touch)lastStickAim=[tx-ty,-tx-ty]
+      const [ax,ay]=lastStickAim??view.aim(mouseX,mouseY)
       if(__REVIEW__&&controls){
         ;[mouseX,mouseY]=view.cursor(controls[2],controls[3])
         tick(dt,...controls)

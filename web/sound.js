@@ -34,6 +34,8 @@ export class Sound {
   connect(ctx){
     this.ctx=ctx
     this.fx=ctx.createGain()
+    this.field=ctx.createGain()
+    this.field.connect(this.fx)
     this.score=ctx.createGain()
     this.duck=ctx.createGain()
     const bus=ctx.createDynamicsCompressor()
@@ -51,7 +53,7 @@ export class Sound {
     this.barrel.type='lowpass'
     this.barrel.frequency.value=5900
     this.barrel.Q.value=-2
-    this.barrel.connect(this.fx)
+    this.barrel.connect(this.field)
     this.apply()
     return Promise.all(AUDIO.map(file=>{
       const name=file.split('.')[0]
@@ -69,7 +71,7 @@ export class Sound {
     this.score.gain.setTargetAtTime(this.music?1:0,this.now,.05)
   }
 
-  play(name,gain=1,rate=1,loop=false){
+  play(name,gain=1,rate=1,loop=false,across=0){
     if(!this.cache[name])return null
     const src=this.ctx.createBufferSource(),g=this.ctx.createGain()
     src.buffer=this.cache[name]
@@ -77,8 +79,21 @@ export class Sound {
     src.playbackRate.value=rate*(loop?1:.95+Math.random()*.1)
     g.gain.value=gain
     const weapon=name==='rotary'||name==='rifle'||name==='spin'
-    const destination=name==='pulse'||name==='metal'?this.score:weapon?this.barrel:this.fx
-    src.connect(g).connect(destination)
+    const support=name==='flight'||name==='shock'
+    const destination=name==='pulse'||name==='metal'?this.score:weapon?this.barrel:support?this.fx:this.field
+    src.connect(g)
+    if(name==='flight'&&this.ctx.createStereoPanner){
+      const pan=this.ctx.createStereoPanner()
+      pan.pan.setValueAtTime(-.67*across,this.now)
+      pan.pan.linearRampToValueAtTime(.67*across,this.now+1.27)
+      g.connect(pan).connect(destination)
+    }else g.connect(destination)
+    if(support){
+      const field=this.field.gain
+      field.cancelScheduledValues(this.now)
+      field.setTargetAtTime(name==='shock'?.46:.49,this.now,.04)
+      field.setTargetAtTime(1,this.now+(name==='shock'?.33:.92),.16)
+    }
     if(name==='rotary')g.gain.setTargetAtTime(.001,this.now+.033,.037)
     src.start(this.now)
     return {gain:g.gain,src}

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Batch,paint,pose} from './art.js'
+import {SupportFx} from './support.js'
 import {Gore} from './gore.js'
 import {Armor} from './armor.js'
 import {PITCH} from './remains.js'
@@ -36,7 +37,7 @@ function silk(){
 }
 
 export class Cast {
-  constructor(scene,art,street,layer){
+  constructor(scene,art,street,layer,rules){
     this.scene=scene;this.art=art;this.street=street
     this.groups=[]
     const batch=(source,cap,shadow=false,override=null)=>{
@@ -94,10 +95,11 @@ export class Cast {
         m.renderOrder=10
       }
     }
+    this.support=new SupportFx(scene,art,street,rules,batch)
     this.reset()
   }
   reset(){
-    this.gore.reset();this.traces=[];this.hot=[];this.cases=[];this.chips=[];this.howls=[];this.webs=[]
+    this.support.reset();this.gore.reset();this.traces=[];this.hot=[];this.cases=[];this.chips=[];this.howls=[];this.webs=[]
     this.burst=null;this.street.flash.intensity=0;this.kick=0
   }
   read(state,audio){
@@ -139,6 +141,10 @@ export class Cast {
       else if(what===9)this.webs.push({x,y,t})
       else if(what===10){
         this.hot.push({x,y,t});audio.play('thump',.85,1.1);this.kick=.67
+      }else if(what===11)this.support.call(state,audio,x,y,dx,dy)
+      else if(what===12){
+        this.support.repel(state,audio,x,y)
+        this.kick=.61
       }
     }
   }
@@ -168,7 +174,7 @@ export class Cast {
     this.visibleCount=0
     for(let j=s.actorsAt;j<s.boltsAt;j+=ACTOR_SIZE){
       const x=f[j],y=f[j+1],k=f[j+4],tell=f[j+6],hurt=f[j+7],id=f[j+8]
-      const rush=f[j+9],rank=f[j+10],frenzy=f[j+11]
+      const rush=f[j+9],rank=f[j+10],frenzy=f[j+11],stun=f[j+12]
       if(!inSight(x,y))continue
       const a=Math.atan2(f[j+3],f[j+2])
       const sx=(x-s.x-y+s.y)*Math.SQRT1_2
@@ -176,7 +182,7 @@ export class Cast {
       if(Math.abs(sx)<width*.5 && Math.abs(sy)<height*.5)this.visibleCount++
       const jump=k===shade?.41+.14*Math.sin(t*3.2+id):k===3&&rush>0?1.3*Math.sin(pi*rush/.46):0
       const gait=f[j+5]
-      const resting=s.phase===TITLE||tell>0||(k===2&&(x-s.x)**2+(y-s.y)**2<74)||(k===weaver&&(x-s.x)**2+(y-s.y)**2<40)
+      const resting=s.phase===TITLE||tell>0||stun>0||(k===2&&(x-s.x)**2+(y-s.y)**2<74)||(k===weaver&&(x-s.x)**2+(y-s.y)**2<40)
       const frame=resting?12:Math.floor(gait*12)%12
       const body=resting?this.stand[k]:this.walk[k][frame]
       const scale=.94+((id*17)%19)*.0065+(k===husk&&tell>0?.36*(.91-tell):0)
@@ -187,6 +193,7 @@ export class Cast {
       this.armor.add(k,frame,rank,transform)
       const r=shadowRadius[k]
       this.shadow.add(flat(x,y,.017,a,r*1.5-jump*.6,r-jump*.36))
+      if(stun>0)this.support.stunned(x,y,armorHeight[k]+.34+jump,t,id)
       if(k===shade){
         for(let i=0;i<3;i++){
           const d=.16+i*.35
@@ -246,10 +253,12 @@ export class Cast {
       }
     }
     this.paintImpacts(t,inSight,s)
+    this.support.draw(s)
     for(const b of this.groups)b.flush()
   }
   paintImpacts(time,inSight,s){
     const light=this.street.flash
+    light.color.setHex(0xff9a34)
     light.intensity=0
     const shot=this.burst
     if(shot && time-shot.t<.077 && Math.cos(shot.a)*s.ax+Math.sin(shot.a)*s.ay>.9){

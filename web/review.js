@@ -99,7 +99,7 @@ async function armorSheets({renderer,preview},shot){
   const strikes=['Closes in with the pack','Hits hard at close range','Spits acid','Jumps across your path',
     'Circles to attack your flank','Fires three barbs at once','Charges in a straight line','Speeds up nearby mutants',
     'Sprints in bursts','Spins a slowing web','Bursts at close range','Slows in the flashlight']
-  const order=SPECIES.map((_,k)=>k)
+  const order=SPECIES.map((_,k)=>k).sort((a,b)=>intro[a]-intro[b])
   for(let page=0;page*4<SPECIES.length;page++){
     renderer.setClearColor(0x10151b)
     renderer.clear()
@@ -147,6 +147,41 @@ async function checkNative(ctx,trial,send){
     await send({log:name+'   '+view.cast.visibleCount+' active on screen, '+view.cast.gore.visible+' recent, '+view.cast.gore.layer.total+' settled, '+view.cast.street.stains.count+' floor marks'})
   }
   await send({log:'Ready '+canvas.width+' × '+canvas.height+' / '+trial+' in '+Math.round(performance.now())+'ms'})
+  if(['phone','compact','landscape','desktop'].includes(trial)){
+    if(trial!=='desktop'){
+      // Exercise the same coarse-pointer rules inside the native test window.
+      for(const rule of document.styleSheets[0].cssRules){
+        if(rule.media?.mediaText.includes('pointer: coarse')){
+          rule.media.mediaText=rule.media.mediaText.replace('(pointer: coarse)','(min-width: 1px)')
+        }
+      }
+    }
+    step(0)
+    await shot('title')
+    inspect(SPECIES.indexOf('Shade')+1,3)
+    step(0)
+    await shot('guide')
+    returnHome()
+    sim.action(DEPLOY,1803)
+    view.zoom=view.target=21.5
+    step(1/30,[0,0,.7,-.7])
+    await shot('ready')
+    for(const id of ['air','shock']){
+      const button=document.getElementById(id)
+      const r=button.getBoundingClientRect()
+      for(const x of [r.left+5,r.x+r.width*.5,r.right-5]){
+        const target=document.elementFromPoint(x,r.y+r.height*.5)
+        if(!button.contains(target))throw Error('Obstructed '+id+' control')
+      }
+      button.click()
+    }
+    for(let i=0;i<32;i++)step(1/30,[0,0,.7,-.7])
+    if(sim.state.air<=0||sim.state.shock<=0)throw Error('Missing button action')
+    await shot('cooling')
+    ctx.pause(true)
+    await shot('pause')
+    return
+  }
   if(trial==='clip'||trial==='mix')return record(ctx,send,trial==='clip')
   if(trial==='persistence'){
     sim.action(DEPLOY,1803)
@@ -194,6 +229,30 @@ async function checkNative(ctx,trial,send){
   step(1/30)
   await shot('street')
   if(trial==='quick')return
+  if(trial==='support'){
+    sim.action(105)
+    view.zoom=view.target=21.5
+    step(1/30,[0,0,.7,-.7])
+    await shot('ready')
+    sim.action(AIRSTRIKE)
+    for(let i=0;i<60;i++){
+      step(1/30,[0,0,.71,-.71,false])
+      if(i===4)await shot('marked')
+      if(i===18)await shot('pass')
+      if(i===26)await shot('blast')
+      if(i===33)await shot('lane')
+    }
+    sim.action(SHOCKWAVE)
+    for(let i=0;i<22;i++){
+      step(1/30,[0,0,.71,-.71,false])
+      if(i===2)await shot('shock')
+      if(i===8)await shot('shock2')
+    }
+    await shot('cooling')
+    ctx.pause(true)
+    await shot('paused')
+    return
+  }
   if(trial==='blackout'){
     sim.action(101)
     view.zoom=view.target=21.5

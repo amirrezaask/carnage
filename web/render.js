@@ -55,7 +55,7 @@ class Showcase {
   }
 }
 
-export async function makeView(canvas,wrecks,progress) {
+export async function makeView(canvas,wrecks,rules,progress) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
   if(__REVIEW__)renderer.debug.onShaderError=(gl,program,vert,frag)=>{
     throw Error([gl.getProgramInfoLog(program),gl.getShaderInfoLog(vert),gl.getShaderInfoLog(frag)].join('\n'))
@@ -73,7 +73,7 @@ export async function makeView(canvas,wrecks,progress) {
   prepareArmor(art)
   const street=buildStreet(scene,art,renderer,wrecks)
   const layer=new RemainsLayer(scene,renderer,art)
-  const cast=new Cast(scene,art,street,layer)
+  const cast=new Cast(scene,art,street,layer,rules)
   const preview=new Showcase(art,scene.environment)
   const view={width:31.5,height:18,zoom:31.5,target:21.5,preview,renderer,cast,lightning:true}
   let w=1,h=1
