@@ -62,6 +62,14 @@ constexpr const TCHAR *Names[] = {
     TEXT("Sidearm"), TEXT("PumpGun"),  TEXT("Carbine"), TEXT("Rotary"), TEXT("Launcher"),  TEXT("Pool"),
     TEXT("Ichor"),   TEXT("Muzzle"),   TEXT("Spark"),   TEXT("Case"),   TEXT("Jaw"),       TEXT("Foreleg")};
 static_assert(UE_ARRAY_COUNT(Names) == Muscle);
+// Stride atlases start with the operator, followed by all four mutant rigs.
+constexpr int Stride(int Body, int Frame)
+{
+    return StrideStart + (Body - Soldier) * 12 + Frame;
+}
+static_assert(Stride(Soldier, 0) == StrideStart);
+static_assert(Stride(Runner, 0) == StrideStart + 12);
+static_assert(Stride(Leaper, 11) == PartCount - 1);
 const FRotator Angle(-50, 45, 0);
 FVector At(Night::Point P, float Z)
 {
@@ -414,12 +422,12 @@ void AStormMode::DrawWorld()
     const auto Player = At(Field.player, 0);
     const auto Look = At(Field.aim, 0).Rotation();
     const int Step = FMath::FloorToInt(FootCycle * 12) % 12;
-    Piece(bWalking ? StrideStart + Step : Soldier, Player, FVector(100), Look);
+    Piece(bWalking ? Stride(Soldier, Step) : Soldier, Player, FVector(100), Look);
     const int Slot = Field.run.selected;
     const float Grips[] = {23, 42, 37, 44, 37};
     const double Bounce =
-        bWalking && Meshes[StrideStart + Step]->GetStaticMesh()
-            ? 185. - Meshes[StrideStart + Step]->GetStaticMesh()->GetBoundingBox().GetSize().Z
+        bWalking && Meshes[Stride(Soldier, Step)]->GetStaticMesh()
+            ? 185. - Meshes[Stride(Soldier, Step)]->GetStaticMesh()->GetBoundingBox().GetSize().Z
             : 0.;
     const double Kick = Field.traces.empty() ? 0. : 4.;
     const FVector Offset(Grips[Slot] - Kick, 6., 145. - FMath::Clamp(Bounce, 0., 20.));
@@ -432,7 +440,7 @@ void AStormMode::DrawWorld()
         const int Id = Runner + static_cast<int>(E.kind);
         const bool Standing =
             (E.kind == Night::Kind::Spitter && (Field.player - E.pos).length() < 865) || E.leap > .46f;
-        const int Motion = StrideStart + static_cast<int>(E.kind) * 12 + (int(E.stride * 12) % 12);
+        const int Motion = Stride(Id, int(E.stride * 12) % 12);
         Piece(Standing ? Id : Motion, Base, FVector(100), R);
         if (E.leap > .46f)
             Piece(Brass, Base + At(E.direction * 310, 6), {620, 4, 3}, At(E.direction, 0).Rotation());
@@ -552,7 +560,7 @@ void AStormHUD::DrawHUD()
     {
         float Speed = .95f + .09f * (I % 7);
         float Y = FMath::Frac(Time * Speed + I * .61803f) * H;
-        float X = FMath::Frac(I * .38197f + Time * .053f + Y / H * (.04f + F.weather.wind * .1f)) * W;
+        float X = FMath::Frac(I * .754877666f + Time * .053f + Y / H * (.04f + F.weather.wind * .1f)) * W;
         DrawLine(X, Y, X + (.8f + F.weather.wind * 3) * S, Y + (9 + I % 11) * S,
                  {.57f, .74f, .85f, .1f + (Mode->bLightning ? F.weather.flash * .35f : 0.f)}, S);
     }
