@@ -1,6 +1,6 @@
 // Imported only by the review build. Use real inputs and progression for
 // the armory replay, so this also exercises the Rust/JS event boundary.
-import {ACTOR_SIZE,COMBAT,DEPLOY,EQUIP,AUDIO} from './runtime.js'
+import {ACTOR_SIZE,COMBAT,DEPLOY,EQUIP,AUDIO,CAST,SPECIES} from './runtime.js'
 import {rand} from './art.js'
 
 export function playFrame(s){
@@ -90,6 +90,16 @@ async function checkNative(ctx,trial,send){
   }
   await send({log:'Ready '+canvas.width+' × '+canvas.height+' / '+trial})
   if(trial==='clip'||trial==='mix')return record(ctx,send,trial==='clip')
+  if(trial==='armor'){
+    for(let i=1;i<=SPECIES.length;i++){
+      for(const level of [1,2,3]){
+        inspect(i,level)
+        step(0)
+        await shot(SPECIES[i-1]+level)
+      }
+    }
+    return
+  }
   if(trial==='perf'||trial==='stress')return benchmark(ctx,send,trial==='stress')
   step(1/30)
   await shot('yard')
@@ -118,7 +128,7 @@ async function checkNative(ctx,trial,send){
   step(0)
   await shot('armory')
   returnHome()
-  for(let i=0;i<10;i++){
+  for(let i=0;i<CAST.length;i++){
     inspect(i)
     step(0)
     await shot('Inspect'+String(i).padStart(2,'0'))

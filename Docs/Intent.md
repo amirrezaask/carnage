@@ -11,3 +11,5 @@ Five weapons cover the pistol, shotgun, assault rifle, minigun and launcher. The
 After playing the Rust build, AMIRREZA asked for a closer combat view, long-lasting bodies and gore, and a stronger burst of blood on every hit. Keep the wide title composition and manual zoom. The trail should survive armory visits and be visible when revisiting a part of the yard.
 
 Target adult players with explicit body horror. Heavy weapons can split a creature into recognizable pieces. Push the weight and width of gunfire as damage levels rise. Use an original industrial metal combat track and distinct, punchy gunshots for each weapon. Keep the existing separate music and effects controls.
+
+After playing the metal build, AMIRREZA asked for more monsters in every wave, more distinct species, and higher levels of the same creature wearing real fitted armor. Body parts and blood must stay in the yard for the entire run. Rebalance upgraded guns that trivialize the swarm while retaining their impact and widening tracers.

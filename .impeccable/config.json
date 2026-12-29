@@ -1,0 +1,27 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "web/index.html",
+          "web/theme.css"
+        ],
+        "createdAt": "2026-12-29T19:50:58.310Z",
+        "reason": "Carnage art direction. The existing metal game logo uses one vertical highlight across the lettering."
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "web/index.html"
+        ],
+        "createdAt": "2026-12-29T19:50:58.339Z",
+        "reason": "Carnage controls. Small illuminated amber LEDs show when lighting or audio is enabled."
+      }
+    ]
+  }
+}

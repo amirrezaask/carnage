@@ -15,7 +15,7 @@ await mkdir(destination+'/art',{recursive:true})
 await mkdir(destination+'/audio',{recursive:true})
 const files=glbs.map(n=>'Intermediate/Exchange/'+n+'.glb')
 const modified=async file=>(await stat(file).catch(()=>null))?.mtimeMs??0
-const sources=['cast.py','pose.py','venom.py','impacts.py','model.py','props.py','model.sh'].map(p=>'Tools/'+p)
+const sources=['cast.py','pose.py','armor.py','venom.py','impacts.py','model.py','props.py','model.sh'].map(p=>'Tools/'+p)
 for(const name of await readdir('Art',{recursive:true})){
   if(/\.(glb|png|jpg|exr)$/.test(name))sources.push('Art/'+name)
 }

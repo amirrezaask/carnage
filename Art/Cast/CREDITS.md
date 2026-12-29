@@ -10,6 +10,12 @@ These assets are licensed under [Creative Commons Attribution 4.0](https://creat
 - **Brute** — [Monster](https://sketchfab.com/models/4cb82518b83e4176a4b131273b6294c5) by DJMaesen
 - **Spitter** — [Four Legged Predator](https://sketchfab.com/models/7f68f9daa698433299092bfecaae4e9e) by Timsblends
 - **Leaper** — [Subject 7](https://sketchfab.com/models/a812fc8bcd294e2392115b61868a0f15) by legitbanana
+- **Stalker** — [Alien](https://sketchfab.com/3d-models/alien-4028043549f64b40a14b6b12392663a7) by DJMaesen
+- **Stinger** — [Insect Scorpion Hybrid](https://sketchfab.com/3d-models/insect-scorpion-hybrid-957d4ea5210043b69a6e3a832499e8d2) by datavis3d / culerdamage (@oladoto). Uses the in-place walk.
+- **Ravager** — [Criatura](https://sketchfab.com/3d-models/criatura-d9a5b67b5c9142e984f76b1afec1939b) by Mardukblake. Uses the original gait.
+- **Bellower** — [Pig Demon](https://sketchfab.com/3d-models/pig-demon-bba636efaee04b3ea988b2ae4487cfc1) by Lexington Dath
+- **Plating** — [Sci-Fi Armor Clothing](https://sketchfab.com/3d-models/sci-fi-armor-clothing-2707c5a2601244daa4226357e63c4f76) by Kaan Tezcan. Cropped the breastplate and collar, simplified, recolored and fitted the armor to each creature.
+- **Helmet** — [The Hornet (Military Helmet)](https://sketchfab.com/3d-models/the-hornet-military-helmet-1ea96998b36b426b9ae3a3eb994c9e89) by nip88nip. Adapted mesh detail, proportions, visor and lighting for the upper armor tier.
 - **Sidearm** — [Heckler & Koch USP Pistol](https://sketchfab.com/models/972e3643000246e8959a6df509557bcc) by Urpo
 - **PumpGun** — [Remington 870 Tactical Shotgun](https://sketchfab.com/models/7c8a8f89d3464573bea6bf06082677a1) by Johan Pindeville
 - **Carbine** — [M16 Assault Rifle](https://sketchfab.com/models/339d0f7b21024387853dd926a5d51b50) by SpatialNeglect

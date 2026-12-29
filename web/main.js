@@ -1,17 +1,23 @@
-import {createSimulation,TITLE,COMBAT,SHOP,DEAD,HOME,DEPLOY,EQUIP,RELOAD,BUY,NEXT,CAST,WEAPONS} from './runtime.js'
+import {createSimulation,TITLE,COMBAT,SHOP,DEAD,HOME,DEPLOY,EQUIP,RELOAD,BUY,NEXT,CAST,WEAPONS,SPECIES,FIRST_WEAPON} from './runtime.js'
 import {binary} from './art.js'
 import {makeView} from './render.js'
 import {Sound} from './sound.js'
 
 const el=id=>document.getElementById(id)
-const labels=['Operator','Runner','Brute','Spitter','Leaper',...WEAPONS]
-const credits=['SpatialNeglect','DM-913','DJMaesen','Timsblends','legitbanana','Urpo','Johan Pindeville','SpatialNeglect','Alexander_Borisevich','Tactical_Beard']
+const labels=['Operator',...SPECIES,...WEAPONS]
+const credits=['SpatialNeglect','DM-913','DJMaesen','Timsblends','legitbanana',
+  'DJMaesen','culerdamage','Mardukblake','Lexington Dath',
+  'Urpo','Johan Pindeville','SpatialNeglect','Alexander_Borisevich','Tactical_Beard']
 const lore=[
   'Move with WASD. Aim with the mouse. Hold the left button to fire, then press R to reload.',
   'Fast and low to the ground. Keep moving to stop the pack surrounding you.',
-  'Heavy armor and a devastating close strike. Break contact before it reaches you.',
+  'A walking wall with a devastating close strike. Break contact before it reaches you.',
   'Look for the amber throat. Sidestep the acid and close the distance between shots.',
   'A short crouch gives away its next jump. Move across the marked path.',
+  'Circles wide to cut off your escape. Watch your flanks when the pack closes in.',
+  'Twin tails fire a fan of barbs. Slip through the gap as the tails come up.',
+  'Lowers its skull and charges in a straight line. Sidestep, then fire while it recovers.',
+  'Its howl drives nearby mutants into a frenzy. Kill it before the others catch you.',
   'Accurate and quick to reload. Your first line of defense in the yard.',
   'Nine pellets per shell. Wait for a cluster before pulling the trigger.',
   'Controlled bursts keep the pack at a distance. A versatile mid-wave choice.',
@@ -80,10 +86,18 @@ async function boot(){
     if(name==='title')text('personal',prefs.best?'Best run   /   Wave '+fmt(prefs.best.wave)+'   ·   '+prefs.best.kills+' kills':'')
     lastUI=''
   }
-  function inspect(i){
-    guide=(i+10)%10;spin=0;spinOn=true;view.preview.index=-1
+  const tiers=Array.from(el('tiers').children)
+  function rank(n){
+    view.preview.rank=n
+    tiers.forEach((b,j)=>b.setAttribute('aria-pressed',String(n===j+1)))
+  }
+  tiers.forEach((b,j)=>{b.onclick=()=>rank(j+1)})
+  function inspect(i,level=view.preview.rank){
+    guide=(i+CAST.length)%CAST.length;spin=0;spinOn=true;view.preview.index=-1
+    el('tiers').hidden=!guide||guide>=FIRST_WEAPON
+    rank(level)
     text('subject',labels[guide]);text('desc',lore[guide])
-    text('serial',(guide<5?'Personnel & threats':'Weapons')+'   /   '+fmt(guide+1))
+    text('serial',(!guide?'Personnel':guide<FIRST_WEAPON?'Threats':'Weapons')+'   /   '+fmt(guide+1))
     text('credit',credits[guide]+'   /   CC BY 4.0')
     pips.forEach((b,j)=>b.setAttribute('aria-pressed',String(guide===j)))
     setScreen('guide')
@@ -156,6 +170,7 @@ async function boot(){
       if(e.code==='KeyC'||e.code==='Escape')return returnHome()
       if(e.code==='ArrowRight')return inspect(guide+1)
       if(e.code==='ArrowLeft')return inspect(guide-1)
+      if(/^Digit[1-3]$/.test(e.code)&&!el('tiers').hidden)return rank(Number(e.code.slice(5)))
       if(e.code==='Space')spinOn=!spinOn
       return
     }

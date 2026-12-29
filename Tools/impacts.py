@@ -93,8 +93,12 @@ def section(source,kind,index,axis,limits):
     # Highlight raw cross sections with wet lobes and a few exposed bone ends.
     for bound,sign in zip(limits,[-1,1]):
         if bound is None:continue
-        span=.30 if kind=='Brute' else .17
-        core=Vector((-.06,0,bound)) if axis==2 else Vector((bound,0,{'Runner':.59,'Spitter':.48,'Leaper':.67}[kind]))
+        span=.29 if axis==2 else .17
+        if axis==2:
+            core=Vector((-.41 if kind=='Bellower' else -.06,0,bound))
+        else:
+            heights={'Runner':.59,'Spitter':.48,'Leaper':.67,'Stalker':1.07,'Stinger':.34,'Ravager':.74}
+            core=Vector((bound,0,heights[kind]))
         for j in range(6):
             pos=core+Vector([rng.uniform(-.8,.8)*span for _ in range(3)])
             pos[axis]=core[axis]-.024*sign
@@ -130,7 +134,9 @@ def section(source,kind,index,axis,limits):
 
 
 for kind,axis,lo,hi in [('Runner',0,-.17,.37),('Brute',2,.95,1.88),
-                         ('Spitter',0,.06,.65),('Leaper',0,-.09,.46)]:
+                         ('Spitter',0,.06,.65),('Leaper',0,-.09,.46),
+                         ('Stalker',0,-.24,.42),('Stinger',0,-.14,.36),
+                         ('Ravager',0,-.10,.85),('Bellower',2,1.26,2.18)]:
     bpy.ops.import_scene.gltf(filepath=str(folder/(kind+'.glb')))
     source=bpy.context.selected_objects[0]
     # The game resolves these names back to the live actor materials, so

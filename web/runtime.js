@@ -2,10 +2,11 @@ export const TITLE = 0, COMBAT = 1, SHOP = 2, DEAD = 3
 export const HOME = 0, DEPLOY = 1, EQUIP = 2, RELOAD = 3, BUY = 4, NEXT = 5
 export const ACTOR_SIZE = 10, BOLT_SIZE = 6, EVENT_SIZE = 7
 export const GUNS = ['Sidearm', 'PumpGun', 'Carbine', 'Rotary', 'Launcher']
-export const SPECIES = ['Runner', 'Brute', 'Spitter', 'Leaper']
+export const SPECIES = ['Runner', 'Brute', 'Spitter', 'Leaper', 'Stalker', 'Stinger', 'Ravager', 'Bellower']
+export const FIRST_WEAPON = 1 + SPECIES.length
 export const CAST = ['Operator', ...SPECIES, ...GUNS]
 export const MODELS = ['Deck','Turbine','Drain','Zone','Pipe','WorkLight','DepotCrate','Muzzle','Case','Remains',
-  ...CAST,...['Operator',...SPECIES].map(n=>n+'Motion')]
+  'Plate','Mask',...CAST,...['Operator',...SPECIES].map(n=>n+'Motion')]
 export const WEAPONS = ['Pistol','Pump shotgun','Assault rifle','Minigun','Rocket launcher']
 export const AUDIO = ['pistol','scatter','rifle','rotary','launch','lock','hit','spin','coast','thump','snarl','storm','pulse'].map(n=>n+'.wav').concat('metal.mp3')
 

@@ -5,8 +5,8 @@ from math import isfinite
 
 project=Path(__file__).resolve().parents[1]
 folder=project/'Intermediate'/'Exchange'
-characters=['Operator','Brute','Runner','Spitter','Leaper']
-static=characters+'Sidearm PumpGun Carbine Rotary Launcher Remains Muzzle Case Deck Drain Zone Pipe WorkLight DepotCrate Turbine'.split()
+characters=['Operator','Brute','Runner','Spitter','Leaper','Stalker','Stinger','Ravager','Bellower']
+static=characters+'Plate Mask Sidearm PumpGun Carbine Rotary Launcher Remains Muzzle Case Deck Drain Zone Pipe WorkLight DepotCrate Turbine'.split()
 targets=static+[name+'Motion' for name in characters]
 assert {file.stem for file in folder.glob('*.glb')}>=set(targets)
 for name in targets:
@@ -17,6 +17,15 @@ for name in targets:
         file.seek(0,2)
         assert file.tell()==length
     assert all('uri' not in image for image in doc.get('images',[])),name
+    if name.removesuffix('Motion') in characters[1:]:
+        for node in doc['nodes']:
+            mounts=node.get('extras',{}).get('mounts',[])
+            assert len(mounts)==9 and all(isfinite(x) and abs(x)<4 for x in mounts),node['name']
+            assert sum((a-b)**2 for a,b in zip(mounts[:3],mounts[6:]))>.04,node['name']
+        assert any('baseColorTexture' in mat.get('pbrMetallicRoughness',{}) for mat in doc['materials']),name
+    if name in ('Plate','Mask'):
+        assert any('emissiveTexture' in m for m in doc['materials']),name
+        assert sum(doc['accessors'][p['indices']]['count']//3 for p in doc['meshes'][0]['primitives'])<4100
     if name.startswith('Spitter'):
         venom=next(m for m in doc['materials'] if m['name']=='Venom')
         assert 'emissiveTexture' in venom
@@ -50,4 +59,4 @@ for cue in cues:
     with wave.open(str(project/'Art'/'Audio'/(cue+'.wav'))) as f:
         assert f.getsampwidth()==2 and f.getnframes()>8000
 assert (project/'Art/Audio/metal.mp3').stat().st_size>1000000
-print(f'{len(static)} props and characters, 60 stride poses, {len(cues)+1} sound cues verified')
+print(f'{len(static)} props and characters, {12*len(characters)} stride poses, {len(cues)+1} sound cues verified')

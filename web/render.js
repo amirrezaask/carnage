@@ -2,7 +2,8 @@ import * as T from 'three'
 import {loadArt,environment} from './art.js'
 import {buildYard} from './yard.js'
 import {Cast} from './actors.js'
-import {CAST,SHOP,TITLE} from './runtime.js'
+import {CAST,FIRST_WEAPON,SHOP,TITLE} from './runtime.js'
+import {prepareArmor,previewKit} from './armor.js'
 
 const pitch=.846
 const hyp=Math.SQRT1_2
@@ -22,13 +23,14 @@ class Showcase {
       const lamp=new T.DirectionalLight(color,strength)
       lamp.position.set(x,y,z);this.scene.add(lamp)
     }
-    this.index=-1;this.width=1;this.yaw=.4;this.tilt=0;this.zoom=1
+    this.index=-1;this.rank=1;this.yaw=.4;this.tilt=0;this.zoom=1
     this.bodies=CAST.map((key,i)=>{
       const m=art[key].clone()
       if(!i){ const gun=art.Carbine.clone();gun.position.set(.37,1.45,.06);m.add(gun) }
+      const kit=i>0&&i<FIRST_WEAPON?previewKit(art,key,m):[]
       const box=new T.Box3().setFromObject(m),size=box.getSize(new T.Vector3())
       m.position.sub(box.getCenter(new T.Vector3()))
-      return {m,size}
+      return {m,size,kit}
     })
   }
   open(index){
@@ -36,10 +38,11 @@ class Showcase {
     this.root.clear()
     const {m,size}=this.bodies[index]
     this.root.add(m);this.size=size;this.index=index
-    this.yaw=index<5?-.6:-.14;this.tilt=index<5?0:.1;this.zoom=1
+    this.yaw=index<FIRST_WEAPON?-.6:-.14;this.tilt=index<FIRST_WEAPON?.08:.1;this.zoom=1
   }
   draw(renderer,x,y,w,h,spin){
     if(!this.size||w<1||h<1)return
+    this.bodies[this.index].kit.forEach((piece,i)=>{piece.visible=this.rank>i+1})
     const aspect=w/h,s=this.size
     const half=Math.max(Math.hypot(s.x,s.z)/(1.78*aspect),(s.y+.16*s.z)/1.56,Math.max(s.x,s.y)*.17)/this.zoom
     Object.assign(this.camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half})
@@ -64,6 +67,7 @@ export async function makeView(canvas,progress) {
   scene.environment=environment(renderer)
   scene.environmentIntensity=.48
   const art=await loadArt(progress)
+  prepareArmor(art)
   const yard=buildYard(scene,art,renderer)
   const cast=new Cast(scene,art,yard)
   const preview=new Showcase(art,scene.environment)
@@ -78,13 +82,13 @@ export async function makeView(canvas,progress) {
   size()
   new ResizeObserver(size).observe(canvas)
   view.draw=(s,dt,audio,index,slot,spin)=>{
+    const narrow=w<760&&!(h<=520&&w>h)
     renderer.setViewport(0,0,w,h)
     renderer.setClearColor(0x10151b,1)
     renderer.clear()
     if(index>=0){
       preview.open(index)
-      const narrow=w<760
-      preview.draw(renderer,narrow?w*.04:w*.32,narrow?h*.35:h*.135,narrow?w*.92:w*.65,narrow?h*.53:h*.76,spin)
+      preview.draw(renderer,narrow?w*.04:w*.345,narrow?h*.44:h*.135,narrow?w*.92:w*.62,narrow?h*.445:h*.76,spin)
       return
     }
     view.zoom=s.phase===TITLE?31.5:view.zoom+(view.target-view.zoom)*(1-Math.exp(-dt*10))
@@ -101,8 +105,7 @@ export async function makeView(canvas,progress) {
     yard.stains.flush()
     renderer.render(scene,camera)
     if(s.phase===SHOP){
-      preview.open(slot+5)
-      const narrow=w<760
+      preview.open(slot+FIRST_WEAPON)
       preview.draw(renderer,narrow?w*.13:w*.535,narrow?h*.665:h*.41,narrow?w*.74:w*.395,narrow?h*.19:h*.33,-Math.sin(s.time*.95)*.32)
     }
   }
