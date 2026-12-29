@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {Batch,meshes,paint,pose,rand} from './art.js'
 
+import {cutaway,landmark,signs} from './landmarks.js'
+
 const pi=Math.PI
 const steel=0x343a3d, soot=0x232226, paintGold=0xffbc2c, ivory=0xe6e1cc
 const box=new T.BoxGeometry(1,1,1)
@@ -9,35 +11,78 @@ const pole=new T.CylinderGeometry(.5,.53,1,9)
 const pavement=new T.MeshStandardMaterial({roughness:.72,metalness:.18})
 const markings=()=>new T.MeshStandardMaterial({roughness:.55,metalness:.1})
 const shape=(geometry,material=pavement)=>new T.Mesh(geometry,material)
-const cross=[-10.4,10.4],main=[-18.5,0,18.5]
 
-// Dimensions here are in metres. Only the wrecks are solid at street level.
-// Keep the taller ruins beyond the two far curbs so the operator stays visible.
-export function district(scene,art,wrecks,surface,lamp,smoke){
-  const random=rand(6406)
+// A single road-marking sheet gives each intersection a permanent address.
+function addressPlates(group,surface,blocks){
+  const geom=plane.clone(),id=new T.InstancedBufferAttribute(new Float32Array(16),1)
+  geom.setAttribute('address',id)
+  const mat=markings()
+  mat.map=paint(2048,(ctx,n)=>{
+    const step=n/blocks
+    ctx.textAlign='center';ctx.textBaseline='middle'
+    ctx.font='78px Impact, sans-serif';ctx.fillStyle='white'
+    for(let i=0;i<blocks;i++)for(let j=0;j<blocks;j++){
+      const label=String.fromCharCode(65+j)+String(i+1).padStart(2,'0')
+      const x=step*(i+.5),y=step*(blocks-j-.5)
+      ctx.fillText(label,x,y+4,141)
+      for(const s of [-1,1])ctx.fillRect(x-64,y+39*s,128,4)
+    }
+  })
+  mat.alphaTest=.42
+  surface(mat,'markings')
+  const base=mat.onBeforeCompile
+  mat.customProgramCacheKey=()=>'addresses'
+  mat.onBeforeCompile=shader=>{
+    base(shader)
+    shader.vertexShader='attribute float address;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      vMapUv=(vMapUv+vec2(mod(address,${blocks}.),floor(address/${blocks}.)))/${blocks}.;`)
+  }
+  const plate=group(shape(geom,mat),16,false)
+  return (tile,x,y)=>{
+    const index=plate([x,y,.013,-pi/4,2.52,2.56,1,0,-pi/2],0xe8c479)
+    id.setX(index,tile.i+blocks*tile.j)
+    id.needsUpdate=true
+  }
+}
+
+// Refill fixed-size instance buffers when crossing the midpoint of a road.
+// Nothing appears closer than 36 metres, beyond the deepest lightning reveal.
+export function district(scene,art,city,surface,lamp,smoke){
+  let random=rand(6406)
   const between=(a,b)=>a+(b-a)*random()
   const batches=[]
-  const group=(source,shadow=true)=>{
-    const entries=[]
-    batches.push({source,entries,shadow})
-    return (args,color=0xffffff)=>entries.push([args,color])
+  const tint=new T.Color(),eye={value:new T.Vector2()}
+  const group=(source,capacity,shadow=true)=>{
+    const batch=new Batch(scene,source,capacity,shadow)
+    for(const mesh of batch.parts){
+      mesh.receiveShadow=true
+      mesh.frustumCulled=true
+    }
+    batches.push(batch)
+    return (args,color=0xffffff)=>{
+      if(batch.count===capacity)throw Error('District capacity exceeded for '+source.name+' '+capacity)
+      batch.add(pose(...args),tint.set(color))
+      return batch.count-1
+    }
   }
-  const road=group(art.Asphalt,false)
-  const gutter=group(art.Drain,false)
-  const concrete=group(art.Deck,false)
-  const masonry=group(art.Rubble)
-  const building=group(art.Tenement,false)
-  const cars=[group(art.Sedan),group(art.Wagon)]
-  const hydrant=group(art.Hydrant)
-  const bin=group(art.Bin)
-  const lantern=group(art.Lantern)
-  const signal=group(art.Signal)
-  const block=group(shape(box))
-  const scrap=group(shape(box),false)
-  const cylinder=group(shape(pole))
-  const shadow=group(shape(plane,new T.MeshBasicMaterial({map:art.glow,transparent:true,opacity:.94,depthWrite:false,color:0x030305})),false)
+  const road=group(art.Asphalt,16,false)
+  const gutter=group(art.Drain,64,false)
+  const concrete=group(art.Deck,400,false)
+  const rubble=group(art.Rubble,112,false)
+  const building=group(art.Tenement,16,false)
+  const cars=[group(art.Sedan,64),group(art.Wagon,64)]
+  const hydrant=group(art.Hydrant,16)
+  const bin=group(art.Bin,16)
+  const lantern=group(art.Lantern,16)
+  const signal=group(art.Signal,32)
+  const wall=group(shape(box),640)
+  const scrap=group(shape(box),6656,false)
+  const cylinder=group(shape(pole),128)
+  const tube=group(shape(pole),480)
+  const shadow=group(shape(plane,new T.MeshBasicMaterial({map:art.glow,transparent:true,opacity:.94,depthWrite:false,color:0x030305})),160,false)
   const paintMat=markings()
-  const stripe=group(shape(plane,paintMat),false)
+  const stripe=group(shape(plane,paintMat),2304,false)
   const signMat=markings()
   signMat.map=paint(512,(ctx,n)=>{
     ctx.fillStyle='white';ctx.textAlign='center'
@@ -46,7 +91,7 @@ export function district(scene,art,wrecks,surface,lamp,smoke){
     ctx.beginPath();ctx.moveTo(256,9);ctx.lineTo(346,126);ctx.lineTo(256,104);ctx.lineTo(166,126);ctx.fill()
   })
   signMat.alphaTest=.45
-  const stop=group(shape(plane,signMat),false)
+  const stop=group(shape(plane,signMat),64,false)
   const bits=group(shape(plane,new T.MeshStandardMaterial({
     roughness:.88,map:paint(128,(c,n)=>{
       c.fillStyle='#b9b2a1';c.fillRect(0,0,n,n)
@@ -54,16 +99,22 @@ export function district(scene,art,wrecks,surface,lamp,smoke){
       c.fillRect(8,32,54,34)
       for(let i=0;i<2;i++)for(let y=i?32:69;y<119;y+=5)c.fillRect(8+58*i,y,46*between(.7,1.1),2)
     })
-  })),false)
-  const glass=group(shape(box,new T.MeshBasicMaterial({toneMapped:false})),false)
-  const bulb=group(shape(new T.SphereGeometry(.5,10,6),new T.MeshBasicMaterial({toneMapped:false})),false)
+  })),1320,false)
+  const light=new T.MeshBasicMaterial({toneMapped:false})
+  const glass=group(shape(box,light),320,false)
+  const bulb=group(shape(new T.SphereGeometry(.5,10,6),light),32,false)
+  cutaway(pavement,eye);cutaway(light,eye)
+  for(const obj of [art.Tenement,art.Lantern,art.Bin,art.Signal]){
+    for(const {material:m} of meshes(obj))cutaway(m,eye)
+  }
+  const ad=signs(group,eye)
   const mark=(x,y,w,d,a=0,c=ivory)=>stripe([x,y,.009,a,w,d,1,0,-pi/2],c)
   const occlude=(x,y,w,d,a=0)=>shadow([x,y,.021,a,w,d,1,0,-pi/2])
   for(const {material:m} of meshes(art.Asphalt)){
     for(const map of new Set([m.map,m.normalMap,m.roughnessMap,m.metalnessMap])){
       if(!map)continue
       map.wrapS=map.wrapT=T.RepeatWrapping
-      map.repeat.set(14,14)
+      map.repeat.set(4,4)
     }
     m.normalScale.setScalar(.78)
     surface(m,'asphalt')
@@ -72,66 +123,37 @@ export function district(scene,art,wrecks,surface,lamp,smoke){
   for(const {material:m} of meshes(art.Drain))surface(m,'drain')
   surface(paintMat,'markings')
   surface(signMat,'markings')
-  road([0,0,0,0,14,1,14])
   for(const {material:m} of meshes(art.Signal)){
     // Only the active bulb should emit, even if the source texture glows.
     m.emissiveIntensity=0
   }
-  // Two perpendicular sets of streets. Interrupt the divider and edge paint
-  // at real junctions, with a zebra crossing and stop line on each approach.
-  function avenue(y,angle,corners){
+  const number=addressPlates(group,surface,city.blocks)
+  const kit={building,wall,glass,ad,rubble,bin,tube,shadow:occlude,mark,smoke,lamp}
+  function avenue(x,y,angle){
     const c=Math.cos(angle),s=Math.sin(angle)
-    const at=(u,v)=>[u*c-(v+y)*s,u*s+(v+y)*c]
+    const at=(u,v)=>[x+u*c-v*s,y+u*s+v*c]
     const line=(u,v,w,d,col)=>mark(...at(u,v),w,d,angle,col)
-    const cuts=[-42,...corners,42]
-    for(let i=0;i<cuts.length-1;i++){
-      const left=cuts[i]+6.96,right=cuts[i+1]-6.96
-      const length=right-left
-      if(length<.1)continue
-      for(const side of [-1,1]){
-        line(left+length/2,.132*side,length,.116,paintGold)
-        line(left+length/2,4.92*side,length,.098,ivory)
-        for(let x=left+.45;x<right-.3;x+=2.96)line(x,2.84*side,1.05,.094,ivory)
-        if(length>6){
-          const u=side>0?left+1.93:right-1.93
-          stop([...at(u,2.04*side),.011,angle+side*pi/2,2.16,3.33,1,0,-pi/2],ivory)
-        }
+    for(const side of [-1,1]){
+      line(12,.132*side,10,.116,paintGold)
+      line(12,4.92*side,10,.098,ivory)
+      for(let j=0;j<4;j++)line(7.5+3*j,2.84*side,1.05,.094,ivory)
+      const u=side>0?8.89:15.11
+      if(random()>.19)stop([...at(u,2.04*side),.011,angle+side*pi/2,2.16,3.33,1,0,-pi/2],ivory)
+      for(let j=-7;j<=7;j++){
+        if(random()>.06)line(side*5.96,j*.635,1.34,.32,ivory)
       }
-    }
-    for(const x of corners)for(const side of [-1,1]){
-      const u=x+side*5.96
-      for(let j=-7;j<=7;j++)line(u,j*.635,1.34,.32,ivory)
-      line(x+6.9*side,2.44*side,.22,4.81,ivory)
-      gutter([...at(x+side*7.7,side*5.38),.003,angle+pi/2,.61,.8,.39])
+      line(6.9*side,2.44*side,.22,4.81,ivory)
+      gutter([...at(side*7.7,side*5.38),.003,angle+pi/2,.61,.8,.39])
     }
   }
-  for(const y of main)avenue(y,0,cross)
-  for(const x of cross)avenue(-x,pi/2,main)
-  // Cracked sidewalks and curb cuts stay low enough for the fixed camera
-  // and for severed pieces, footmarks and puddles to remain on the surface.
-  for(const [x,w] of [[-25.65,19.2],[0,9.5],[25.65,19.2]]){
-    for(const [y,h] of [[-29.4,10.4],[-9.25,7.13],[9.25,7.13],[29.4,10.4]]){
-      const nx=Math.ceil(w/2.6),ny=Math.ceil(h/2.6)
-      const sx=w/nx,sy=h/ny
-      for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
-        const px=x-w/2+sx*(.5+i),py=y-h/2+sy*(.5+j)
-        concrete([px,py,.008,0,sx/4,.7,sy/4],random()<.34?0xb7b2aa:0xc9ccd1)
-      }
-      for(const s of [-1,1]){
-        for(let i=0;i<nx*2;i++){
-          const px=x-w/2+.5*sx*(.5+i)
-          scrap([px,y+s*h/2,.004,0,.49*sx,.036,.16],random()<.3?0x847159:0x616668)
-        }
-        for(let i=0;i<ny*2;i++){
-          const py=y-h/2+.5*sy*(.5+i)
-          scrap([x+s*w/2,py,.004,0,.16,.036,.49*sy],random()<.3?0x847159:0x616668)
-        }
-      }
-      for(let i=0;i<w*h*.4;i++){
-        const px=x+between(-.5,.5)*w,py=y+between(-.5,.5)*h
-        const l=between(.045,.22)
-        scrap([px,py,.019,random()*pi,l,.05*random()+.01,l*.75,between(-.3,.3)],random()<.25?0x704739:0x3e4144)
-      }
+  function sidewalk(x,y){
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+      concrete([x+2.6*i,y+2.6*j,.008,0,.65,.7,.65],random()<.34?0xb7b2aa:0xc9ccd1)
+    }
+    for(const s of [-1,1])for(let i=0;i<10;i++){
+      const u=(i-4.5)*1.3
+      scrap([x+u,y+s*6.5,.004,0,1.27,.036,.16],random()<.3?0x847159:0x616668)
+      scrap([x+s*6.5,y+u,.004,0,.16,.036,1.27],random()<.3?0x847159:0x616668)
     }
   }
   function debris(x,y,n,r){
@@ -145,19 +167,18 @@ export function district(scene,art,wrecks,surface,lamp,smoke){
       }
     }
   }
-  for(let i=0;i<46;i++)debris(between(-30,30),between(-30,30),17,2.25)
-  for(const [i,[x,y,a]] of wrecks.entries()){
-    cars[i%2]([x,y,0,a],i%3===0?0xaa9892:0xb1b5b7)
+  function wreck(tile,i,x,y,a){
+    cars[(tile.seed+i)%2]([x,y,0,a],i%3===0?0xaa9892:0xb1b5b7)
     occlude(x,y,7.1,3.75,a)
-    debris(x,y,56,2.43)
+    debris(x,y,52,2.43)
     const dx=Math.cos(a),dy=Math.sin(a)
     for(const k of [-1,1]){
       const tx=x-dx*2.08+k*dy*.62,ty=y-dy*2.08-k*dx*.62
       glass([tx,ty,.637,a,.07,.1,.25],0xc92413)
     }
-    const hot=i%3===0||i===2
+    const hot=tile.i===0&&(tile.j===0&&i===0||tile.j===city.blocks-1&&i===2)||random()<.31
     if(hot)lamp(x+1.24*dx,y+1.24*dy,1.02,0xff5315,20,'fire')
-    if(hot||i%4===1){
+    if(hot||random()<.26){
       smoke.add(x+dx,y+dy,1.96,3.24,4.1)
       smoke.add(x+.55*dx,y+.55*dy,3.16,5.1,3.3)
     }
@@ -177,60 +198,44 @@ export function district(scene,art,wrecks,surface,lamp,smoke){
     lamp(...p,z+.306,0xff2409,4,'red')
     for(const h of [.37,.65])cylinder([x-.38*lean*c,y-.38*lean*s,h,a,.14,.13,.14,lean],paintGold)
   }
-  for(const [x,y,a,lean] of [[16.14,12.8,pi-.11,.28],[4.58,24.21,-.57,-.21],[4.55,-5.64,.32,.13],
-    [-16.03,5.76,pi,-.41],[-4.64,-12.84,-pi/2,.15],[-16.05,-24.19,.4,-.14],[-4.6,12.83,-pi/2,.4]]){
-    crossing(x,y,a,lean)
-  }
-  for(const [x,y] of [[-4,-23.9],[16.65,24.24],[23.6,12.7],[-16.23,12.63],[-24.7,-5.63],[1.87,5.6]]){
-    hydrant([x,y,0,random()*pi]);occlude(x,y,1.1,1.1)
-  }
-  // Ruined blocks along the far edges. The camera looks along positive X/Y.
-  for(let side=0;side<4;side++){
-    const a=side*pi/2,c=Math.cos(a),s=Math.sin(a)
-    const at=(u,v)=>[u*c-v*s,u*s+v*c]
-    const far=side<2
-    if(far)for(let i=-3;i<=3;i++){
-      const y=i*10.56+1.8
-      const k=between(1.95,2.32)
-      building([...at(37.52,y),-.82,a+(i%2?pi:pi/2),k,between(1.78,2.74),2.06],i%3?0xaaaeb3:0x92807a)
-      // Intermittent lit shopfronts under the gutted apartments.
-      const col=i%3===1?0x75babc:i%3===0?0xe45123:0xed9b45
-      const u=31.98
-      block([...at(u,y),1.75,a,.48,3.5,5.05],0x292f33)
-      for(let j=0;j<14;j++)scrap([...at(u-.27,y),.16+j*.181,a,.11,.08,4.84],0x46494a)
-      block([...at(u-.38,y),3.12,a,.65,.56,5.18],0x191b1d)
-      glass([...at(u-.73,y),3.16,a,.045,.089,4.66],col)
-      lamp(...at(u-.91,y),3.09,col,13,'strip')
-      if(i%2)bin([...at(30.87,y-.9),0,a+pi/2+.17])
+  function place(i,j){
+    const tile=city.block(i,j)
+    random=rand(tile.seed)
+    const x=city.cornerX+i*city.size,y=city.cornerY+j*city.size
+    const px=x+12,py=y+12
+    road([px,py,0,0,4,1,4])
+    avenue(x,y,0);avenue(x,y,pi/2)
+    number(tile,x,y)
+    sidewalk(px,py)
+    for(let i=0;i<8;i++)debris(x+24*random(),y+24*random(),18,2.31)
+    for(let k=0;k<4;k++){
+      const p=tile.sites[k]
+      if(p)wreck(tile,k,x+p[0],y+p[1],p[2])
     }
-    for(let i=0;i<15;i++){
-      const v=-28+4*i
-      const size=between(1.11,2.42)
-      masonry([...at(31.62,v),-.09,a+random()*pi,size,far?size:size*.71,size],0x97857b)
-      if(i%3===0)smoke.add(...at(30.8,v),.97,6.45,3.4)
-      // Split lengths of scuffed barricade and alternating caution stripes.
-      const r=a+between(-.04,.04)
-      block([...at(30.28,v),.24,r,.46,.56,3.85],0x55585a)
-      for(let j=-1;j<2;j++)block([...at(30.28,v+j*.85),.536,r+.36,.51,.025,.32],paintGold)
-      if(far&&i%3===0){
-        lantern([...at(29.98,v),0,a])
-        lamp(...at(29.98,v),3.67,0xff9b48,44,'lamp')
-      }
-      if(!far&&i%5===1)lamp(...at(30.2,v),.75,0xff621c,14,'fire')
+    const home=tile.i===0&&tile.j===0
+    if(home||random()<.71)crossing(x+5.74,y-5.7,pi-.11,home?.28:between(-.37,.37))
+    if(home||random()<.41)crossing(x-5.82,y+5.71,-.57,home?-.21:between(-.42,.42))
+    const hx=x+6.25,hy=y+5.74
+    hydrant([hx,hy,0,random()*pi]);occlude(hx,hy,1.1,1.1)
+    if(tile.style!==7&&random()<.78){
+      const lx=px+(random()<.5?6:-6),ly=py+5.7
+      lantern([lx,ly,0,random()*pi])
+      lamp(lx,ly,3.67,0xffa356,34,'lamp')
     }
+    landmark(kit,tile,px,py,random)
   }
-  // Use one static draw per material. Reuse transforms for any multi-part GLB.
-  for(const {source,entries,shadow} of batches){
-    if(!entries.length)continue
-    const draw=new Batch(scene,source,entries.length,shadow)
-    const tint=new T.Color()
-    for(const [args,color] of entries)draw.add(pose(...args),tint.set(color))
-    draw.flush()
-    for(const mesh of draw.parts){
-      mesh.receiveShadow=true
-      mesh.instanceMatrix.setUsage(T.StaticDrawUsage)
-      if(!mesh.boundingSphere)mesh.computeBoundingSphere()
-      mesh.frustumCulled=true
+  let cx,cy
+  return {
+    follow(x,y){
+      eye.value.set(x,y)
+      const i=Math.round((x-city.cornerX)/city.size),j=Math.round((y-city.cornerY)/city.size)
+      if(cx===i&&cy===j)return false
+      cx=i;cy=j
+      return true
+    },
+    populate(){
+      for(let i=cx-2;i<cx+2;i++)for(let j=cy-2;j<cy+2;j++)place(i,j)
+      for(const batch of batches)batch.flush()
     }
   }
 }

@@ -38,7 +38,7 @@ function loadProgress(){
 async function boot(){
   const canvas=el('world')
   const sim=await createSimulation(await binary('carnage.wasm'))
-  const view=await makeView(canvas,sim.wrecks,sim.rules,f=>{
+  const view=await makeView(canvas,sim.city,sim.rules,f=>{
     el('progress').style.width=Math.round(f*98)+'%'
     text('load-text',f<.45?'Loading Mercer Street':f<.94?'Preparing the swarm':'Starting the renderer')
   })

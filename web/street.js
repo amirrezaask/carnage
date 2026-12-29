@@ -19,6 +19,23 @@ float grit(vec2 p){
             mix(gritHash(i+vec2(0,1)),gritHash(i+1.),u.x),u.y);
 }
 `
+// Wrap both neighbors of a noise cell so the wet patches and worn paint
+// meet at the seam in the same way as they do within a block.
+function pavementNoise(span){
+  return noiseGLSL+`
+    float paving(vec2 pos,vec2 rate){
+      vec2 period=round(rate*${span.toFixed(1)});
+      vec2 p=pos*(period/${span.toFixed(1)});
+      vec2 u=fract(p);u=u*u*(3.-2.*u);
+      vec2 halfCycle=floor(period*.5);
+      vec2 a=mod(floor(p)+halfCycle,period)-halfCycle;
+      vec2 b=mod(floor(p)+1.+halfCycle,period)-halfCycle;
+      return mix(mix(gritHash(a),gritHash(vec2(b.x,a.y)),u.x),
+        mix(gritHash(vec2(a.x,b.y)),gritHash(b),u.x),u.y);
+    }
+  `
+}
+
 function surface(material,wet,stains,type='concrete') {
   material.customProgramCacheKey=()=>type
   material.onBeforeCompile=shader=>{
@@ -27,29 +44,29 @@ function surface(material,wet,stains,type='concrete') {
     shader.vertexShader='varying vec2 worldFloor;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       worldFloor=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xz*vec2(1,-1);`)
-    shader.fragmentShader='varying vec2 worldFloor;uniform float uWet;uniform sampler2D uStains;\n'+noiseGLSL+shader.fragmentShader
+    shader.fragmentShader='varying vec2 worldFloor;uniform float uWet;uniform sampler2D uStains;\n'+pavementNoise(stains.city.span)+shader.fragmentShader
     if(type==='markings') {
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-      float wear=.44*grit(worldFloor*vec2(53.,31.))+.38*grit(worldFloor*7.)+.18*grit(worldFloor*vec2(1.7,99.));
+      float wear=.44*paving(worldFloor,vec2(53.,31.))+.38*paving(worldFloor,vec2(7.))+.18*paving(worldFloor,vec2(1.7,99.));
       if(wear<.402)discard;
       diffuseColor.rgb*=wear*.74;`)
     }else if(type==='concrete'||type==='asphalt'){
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-      float broken=grit(worldFloor*vec2(4.,3.));
-      float flood=grit(worldFloor*.57)*.62+grit(worldFloor*1.41)*.30+broken*.08;
-      float grain=grit(worldFloor*vec2(38.,52.));
+      float broken=paving(worldFloor,vec2(4.,3.));
+      float flood=paving(worldFloor,vec2(.57))*.62+paving(worldFloor,vec2(1.41))*.30+broken*.08;
+      float grain=paving(worldFloor,vec2(38.,52.));
       float puddle=smoothstep(.43,.64,flood+.09*uWet);
       diffuseColor.rgb*=vec3(.67,.75,.84)*(.77+.36*broken-.28*puddle);
-      diffuseColor.rgb*=mix(vec3(.81),vec3(1.13),grit(worldFloor*.31));`)
+      diffuseColor.rgb*=mix(vec3(.81),vec3(1.13),paving(worldFloor,vec2(.31)));`)
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       roughnessFactor=clamp(roughnessFactor*.52+.096+.081*grain-.17*puddle,.103,.58);`)
     shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-      float cold=pow(.5+.5*cos(dot(worldFloor,vec2(.455,-.455))+.23*broken),5.);
+      float cold=pow(.5+.5*cos(dot(worldFloor,vec2(1.,-1.)*${Math.PI*2*21/stains.city.span})+.23*broken),5.);
       totalEmissiveRadiance+=vec3(.009,.017,.024)*cold*(.16+grain*.36+puddle*.68);
       `)
     }
     shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
-      vec4 mask=texture2D(uStains,worldFloor/64.+.5);
+      vec4 mask=texture2D(uStains,worldFloor/${stains.atlas.span.toFixed(1)});
       float film=max(0.,mask.a-mask.b);
       float acid=mask.g/(.0001+mask.g+mask.r);
       float pigment=.33+.73*(mask.r+mask.g);
@@ -62,7 +79,7 @@ function surface(material,wet,stains,type='concrete') {
   }
 }
 
-function vapor(scene) {
+function vapor(scene,span) {
   const geo=new T.PlaneGeometry(1,1)
   const uniforms={time:{value:0},mist:{value:.3},wind:{value:.12}}
   const mat=new T.ShaderMaterial({
@@ -72,7 +89,7 @@ function vapor(scene) {
       uniform float time;
       void main(){
         uv0=uv;
-        seed=fract(dot(instanceMatrix[3].xz,vec2(.147,.2345)));
+        seed=fract(dot(instanceMatrix[3].xz,vec2(42.,68.)/${span.toFixed(1)}));
         vec4 mv=modelViewMatrix*instanceMatrix[3];
         mv.xy+=vec2(position.x*instanceMatrix[0].x,position.y*instanceMatrix[1].y);
         mv.xy+=vec2(.28*sin(.52*time+seed*71.),.21*cos(.73*time+seed*39.));
@@ -95,12 +112,15 @@ function vapor(scene) {
         #include <colorspace_fragment>
       }`
   })
-  const puffs=new T.InstancedMesh(geo,mat,96)
+  const puffs=new T.InstancedMesh(geo,mat,192)
   puffs.count=0
   puffs.renderOrder=3
   puffs.frustumCulled=false
   scene.add(puffs)
-  return {uniforms,add(x,y,z,w,h){puffs.setMatrixAt(puffs.count++,pose(x,y,z,0,w,h,1))}}
+  return {uniforms,reset(){puffs.count=0},add(x,y,z,w,h){
+    puffs.setMatrixAt(puffs.count++,pose(x,y,z,0,w,h,1))
+    puffs.instanceMatrix.needsUpdate=true
+  }}
 }
 
 function shower(scene) {
@@ -137,12 +157,12 @@ function shower(scene) {
 }
 
 
-export function buildStreet(scene,art,renderer,wrecks){
+export function buildStreet(scene,art,renderer,city){
   scene.background=new T.Color(0x04080b)
   scene.fog=new T.FogExp2(0x0d1822,.005)
   const wet={value:.78}
   const glow=softSpot()
-  const steam=vapor(scene),rain=shower(scene),shade=blackout(scene)
+  const steam=vapor(scene,city.span),rain=shower(scene),shade=blackout(scene)
   const ambient=new T.HemisphereLight(0xbfd9fc,0x524138,.42)
   const key=new T.DirectionalLight(0xb3d6fd,.92)
   key.castShadow=true
@@ -165,23 +185,27 @@ export function buildStreet(scene,art,renderer,wrecks){
     const l=new T.PointLight(0xff9c4a,0,8.5,2);scene.add(l);return l
   })
   const lamps=[]
-  const halos=new Map()
   function lamp(x,y,z,color,strength,type){
-    if(!halos.has(color))halos.set(color,new T.SpriteMaterial({
-      map:glow,blending:T.AdditiveBlending,transparent:true,depthWrite:false,color,opacity:.81}))
-    const o=new T.Sprite(halos.get(color))
-    o.position.set(x,z,-y)
     const size=type==='red'?1.68:type==='fire'?3.6:2.5
-    o.scale.set(size,size,1)
-    o.renderOrder=4;scene.add(o)
-    lamps.push({x,y,z,color,strength,type,dist:0,o,size})
+    const ix=Math.round(x*256),iy=Math.round(y*256),span=city.span*256
+    const seed=((ix%span+span)%span)*391+(iy%span+span)%span
+    lamps.push({x,y,z,color,strength,type,dist:0,size,seed})
   }
-  const stains=new Stains(renderer)
-  district(scene,{...art,glow},wrecks,(mat,type)=>surface(mat,wet,stains,type),lamp,steam)
-  const fires=firelight(scene,lamps,noiseGLSL)
+  const stains=new Stains(renderer,city)
+  const blocks=district(scene,{...art,glow},city,(mat,type)=>surface(mat,wet,stains,type),lamp,steam)
+  const fires=firelight(scene,glow,pavementNoise(city.span))
+  function follow(x,y){
+    if(!blocks.follow(x,y))return
+    lamps.length=0
+    steam.reset()
+    blocks.populate()
+    fires.refresh(lamps)
+  }
+  follow(city.cornerX,city.cornerY)
   return {flash,glow,key,stains,pulse:new T.Vector3(),update(s,lightning,width,height){
     const f=lightning?Math.min(1,s.flash*1.65):0
     const x=s.x,y=s.y,title=s.phase===TITLE
+    follow(x,y)
     key.position.set(x-14,26,-y-12)
     key.target.position.set(x,0,-y)
     key.intensity=(title?2.16:.91)+f*5.2
@@ -197,11 +221,11 @@ export function buildStreet(scene,art,renderer,wrecks){
     lamps.sort((a,b)=>a.dist-b.dist)
     for(let i=0;i<bulbs.length;i++){
       const l=lamps[i]
-      const flicker=l.type==='fire'?1+.12*Math.sin(s.time*14+l.x)+.094*Math.sin(s.time*32+l.y):1
+      const flicker=l.type==='fire'?1+.12*Math.sin(s.time*14+l.seed)+.094*Math.sin(s.time*32+l.seed*.37):1
       bulbs[i].position.set(l.x,l.z,-l.y)
       bulbs[i].color.setHex(l.color)
       bulbs[i].intensity=l.strength*Math.min(1,Math.max(0,(width*.68+5-Math.sqrt(l.dist))/7))*flicker
-      l.o.scale.set(l.size*flicker,l.size*flicker,1)
+      bulbs[i].intensity*=Math.min(1,(Math.sqrt(lamps[bulbs.length].dist)-Math.sqrt(l.dist))/1.4)
     }
     steam.uniforms.time.value=rain.time.value=s.time
     steam.uniforms.wind.value=rain.wind.value=s.wind

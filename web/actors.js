@@ -101,8 +101,26 @@ export class Cast {
   reset(){
     this.support.reset();this.gore.reset();this.traces=[];this.hot=[];this.cases=[];this.chips=[];this.howls=[];this.webs=[]
     this.burst=null;this.street.flash.intensity=0;this.kick=0
+    this.localX=this.localY=0
+  }
+  // Keep the nearest copy of each live effect. Settled remains may be a
+  // whole lap behind even when no coordinate rebase has happened yet.
+  follow(s){
+    const {size,span}=this.street.stains.city
+    if(Math.abs(this.localX-s.x)<size&&Math.abs(this.localY-s.y)<size)return
+    this.localX=s.x;this.localY=s.y
+    const wrap=p=>{
+      if(!p)return
+      p.x-=Math.round((p.x-s.x)/span)*span
+      p.y-=Math.round((p.y-s.y)/span)*span
+    }
+    for(const list of [this.gore.husks,this.gore.hits,this.traces,this.hot,this.cases,this.chips,this.howls,this.webs]){
+      for(const effect of list)wrap(effect)
+    }
+    wrap(this.burst);wrap(this.support.flight);wrap(this.support.wave);wrap(this.gore.lastStep)
   }
   read(state,audio){
+    this.follow(state)
     const f=state.raw,t=state.time
     let shot=false,hit=false,metal=false
     for(let j=state.eventsAt;j<f.length;j+=EVENT_SIZE){

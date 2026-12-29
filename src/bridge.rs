@@ -241,6 +241,12 @@ pub extern "C" fn carnage_action(key: u32, arg: u32) -> bool {
                 true
             }
             #[cfg(feature = "review")]
+            106 => {
+                *a = Arena::new(arg);
+                a.run.remaining = 0;
+                true
+            }
+            #[cfg(feature = "review")]
             104 if (1..=5).contains(&arg) => {
                 *a = Arena::stage(4, 44, 2);
                 a.run.level[2] = arg as u8;

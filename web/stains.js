@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {StreetAtlas} from './atlas.js'
 import {Batch,paint,rand,softSpot} from './art.js'
 
 const turn=2*Math.PI
@@ -74,61 +75,74 @@ function sole(){
     for(let i=0;i<80;i++)c.fillRect(128*random(),128*random(),3+6*random(),7*random())
   })
 }
-// Render each impact once into a world-space mask. The cost of the ground
-// pass stays constant as the number of kills in a run grows.
+// Draw all brush types in impact order. A replay has the same layering as
+// the original firefight even when acid and blood hit the same spot.
+function sheet(){
+  const canvas=document.createElement('canvas')
+  canvas.width=2048;canvas.height=1024
+  const ctx=canvas.getContext('2d')
+  for(let i=0;i<8;i++){
+    const source=i===7?softSpot():i===6?sole():brush(i*77+16,i<3?'pool':'jet')
+    ctx.drawImage(source.image,(i%4)*512+4,i<4?516:4,504,504)
+    source.dispose()
+  }
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  const material=new T.MeshBasicMaterial({map,depthTest:false,depthWrite:false,transparent:true,toneMapped:false})
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float brush;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      vMapUv=(vMapUv+vec2(mod(brush,4.),floor(brush*.25)))*vec2(.25,.5);`)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      if(vMapUv.x>=.75&&vMapUv.y>=.5)diffuseColor.a*=.64;`)
+  }
+  return material
+}
+
+const capacity=1024
 export class Stains {
-  constructor(renderer){
+  constructor(renderer,city){
     this.renderer=renderer
     this.scene=new T.Scene()
-    this.camera=new T.OrthographicCamera(-32,32,32,-32,.1,4)
+    this.city=city
+    this.camera=new T.OrthographicCamera(0,city.size,city.size,0,.1,4)
     this.camera.position.z=2
-    const size=Math.min(renderer.capabilities.maxTextureSize,window.innerWidth<760?2048:4096)
-    this.target=new T.WebGLRenderTarget(size,size,{depthBuffer:false,stencilBuffer:false})
-    this.texture=this.target.texture
-    this.brushes=Array.from({length:8},(_,i)=>{
-      const material=new T.MeshBasicMaterial({
-        map:i===7?softSpot():i===6?sole():brush(i*77+16,i<3?'pool':'jet'),
-        opacity:i===7?.64:1,
-        depthTest:false,depthWrite:false,transparent:true,toneMapped:false
-      })
-      return new Batch(this.scene,new T.Mesh(new T.PlaneGeometry(1,1),material),768,false)
-    })
+    this.atlas=new StreetAtlas(renderer,city,7,{depthBuffer:false})
+    this.texture=this.atlas.target.texture
+    this.ids=new T.InstancedBufferAttribute(new Float32Array(capacity),1)
+    const plane=new T.PlaneGeometry(1,1)
+    plane.setAttribute('brush',this.ids)
+    this.brushes=new Batch(this.scene,new T.Mesh(plane,sheet()),capacity,false)
     this.clear()
   }
   clear(){
-    this.needsClear=true
-    this.dirty=false
-    for(const b of this.brushes)b.count=0
+    this.atlas.clear()
     this.count=0
   }
   add(x,y,a,w,h,acid,seed,pool=false){
     this.mark((pool?0:3)+seed%3,x,y,a,w,h,acid)
   }
   mark(index,x,y,a,w,h,acid){
-    if(this.brushes[index].count===this.brushes[index].capacity)this.flush()
-    stamp.position.set(x,y,0)
-    stamp.rotation.z=a
-    stamp.scale.set(w,h,1)
-    stamp.updateMatrix()
-    this.brushes[index].add(stamp.matrix,stainTint[+acid])
+    this.atlas.record(x,y,.5*Math.hypot(w,h)+.05,[0,0,index,a,w,h,+acid])
     this.count++
-    this.dirty=true
   }
   flush(){
-    if(!this.dirty&&!this.needsClear)return
-    const r=this.renderer
-    const prior=r.getRenderTarget()
-    r.setRenderTarget(this.target)
-    if(this.needsClear){
-      const alpha=r.getClearAlpha(),color=r.getClearColor(new T.Color())
-      r.setClearColor(0,0);r.clear(true,false,false);r.setClearColor(color,alpha)
-      this.needsClear=false
-    }
-    if(this.dirty){
-      for(const b of this.brushes)b.flush()
-      r.render(this.scene,this.camera)
-      this.dirty=false
-    }
-    r.setRenderTarget(prior)
+    this.atlas.flush((data,start,end)=>{
+      const batch=this.brushes
+      for(let i=start;i<end;i+=7){
+        stamp.position.set(data[i],data[i+1],0)
+        this.ids.setX(batch.count,data[i+2])
+        stamp.rotation.z=data[i+3]
+        stamp.scale.set(data[i+4],data[i+5],1)
+        stamp.updateMatrix()
+        batch.add(stamp.matrix,stainTint[data[i+6]])
+        if(batch.count===capacity||i+7===end){
+          this.ids.needsUpdate=true
+          batch.flush()
+          this.renderer.render(this.scene,this.camera)
+        }
+      }
+    })
   }
 }

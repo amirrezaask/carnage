@@ -55,7 +55,7 @@ class Showcase {
   }
 }
 
-export async function makeView(canvas,wrecks,rules,progress) {
+export async function makeView(canvas,city,rules,progress) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
   if(__REVIEW__)renderer.debug.onShaderError=(gl,program,vert,frag)=>{
     throw Error([gl.getProgramInfoLog(program),gl.getShaderInfoLog(vert),gl.getShaderInfoLog(frag)].join('\n'))
@@ -71,8 +71,8 @@ export async function makeView(canvas,wrecks,rules,progress) {
   scene.environmentIntensity=.48
   const art=await loadArt(progress)
   prepareArmor(art)
-  const street=buildStreet(scene,art,renderer,wrecks)
-  const layer=new RemainsLayer(scene,renderer,art)
+  const street=buildStreet(scene,art,renderer,city)
+  const layer=new RemainsLayer(scene,renderer,art,city)
   const cast=new Cast(scene,art,street,layer,rules)
   const preview=new Showcase(art,scene.environment)
   const view={width:31.5,height:18,zoom:31.5,target:21.5,preview,renderer,cast,lightning:true}
@@ -106,9 +106,12 @@ export async function makeView(canvas,wrecks,rules,progress) {
     camera.lookAt(s.x,z,-s.y)
     Object.assign(camera,{left:-width/2,right:width/2,top:height/2,bottom:-height/2})
     camera.updateProjectionMatrix()
+    street.stains.atlas.follow(s)
+    layer.follow(s)
     cast.update(s,dt,audio,width,height)
     street.update(s,view.lightning,width,height)
     street.stains.flush()
+    layer.flush()
     renderer.render(scene,camera)
     if(s.phase===SHOP){
       preview.open(slot+FIRST_WEAPON)

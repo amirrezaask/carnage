@@ -39,6 +39,7 @@ export function blackout(scene){
         float reveal=max(pool,max(shaft,max(flash,wave)));
         float dark=mix(.91,.02,reveal)*(1.-strike);
         dark*=mix(1.,.195,title);
+        dark=mix(dark,1.,smoothstep(25.,33.,d));
         float fringe=.0015*sin(d*9.1+time);
         vec3 air=vec3(.008,.015,.022)+vec3(.009,.014,.017)*haze+fringe;
         gl_FragColor=vec4(air,dark);

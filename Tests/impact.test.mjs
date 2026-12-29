@@ -6,7 +6,7 @@ import {SPECIES} from '../web/runtime.js'
 
 function scene(){
   const marks=[]
-  const ground={clear(){marks.length=0},add(...args){marks.push(args)},mark(){}}
+  const ground={city:{span:288},clear(){marks.length=0},add(...args){marks.push(args)},mark(){}}
   const batch=()=>({add(matrix){assert.ok(matrix.elements.every(Number.isFinite))}})
   const pieces=[]
   const layer={
@@ -101,4 +101,17 @@ test('rockets split all species and walking through blood leaves a short trail',
   assert.equal(prints.length,8)
   gore.reset()
   assert.equal(gore.boots,0)
+})
+
+test('bloody footprints use the same quarter-metre cells across city seams',()=>{
+  const {gore}=scene()
+  const prints=[]
+  gore.ground.mark=(...args)=>prints.push(args)
+  gore.impact(-.1,288.3,1,0,4,2,true)
+  gore.footsteps({moving:true,x:287.2,y:.4,gait:0})
+  gore.footsteps({moving:true,x:288.1,y:.3,gait:.5})
+  assert.equal(prints.length,1)
+  assert.equal(prints[0][6],true)
+  assert.equal(gore.tracks[gore.cell(0,0)],2)
+  assert.equal(gore.tracks[gore.cell(4*96,0)],0)
 })

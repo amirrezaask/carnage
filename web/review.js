@@ -182,6 +182,8 @@ async function checkNative(ctx,trial,send){
     await shot('pause')
     return
   }
+  if(trial==='loop')return lap(ctx,shot,send)
+  if(trial==='survey')return survey(ctx,shot)
   if(trial==='clip'||trial==='mix')return record(ctx,send,trial==='clip')
   if(trial==='persistence'){
     sim.action(DEPLOY,1803)
@@ -391,4 +393,85 @@ async function record({view,sim,audio,step},send,video){
   const track=await ctx.startRendering()
   await send({track:encodeWave(track)})
   await send({log:frames+' frames / '+s.kills+' kills / '+s.hp+' HP'})
+}
+
+// Review-only travel in an empty street. The production movement, weather,
+// occlusion, coordinate shifts and permanence all run on the real device.
+async function lap({sim,view,step},shot,send){
+  const {city}=sim
+  sim.action(106,1803)
+  const s=sim.tick(),g=view.cast.gore
+  const x=s.x,y=s.y
+  view.zoom=view.target=26
+  step(0)
+  const reference={time:2.1,flash:.29,wind:.3,mist:.65,rain:.91,gait:0,moving:false,ax:1,ay:0}
+  const draw=(options={})=>view.draw({...s,...reference,...options},0,silent,-1,0,0)
+  const pixels=(atlas,index)=>{
+    const target=atlas.target,size=target.width/4
+    const bytes=new Uint8Array(size*size*4)
+    view.renderer.readRenderTargetPixels(target,0,0,size,size,bytes,0,index)
+    if(!bytes.some(b=>b))throw Error('Empty tile buffer')
+    return bytes
+  }
+  const memory=()=>[pixels(g.ground.atlas,0),pixels(g.layer.atlas,0),pixels(g.layer.atlas,1)]
+  for(let i=0;i<196;i++){
+    const near=i<10||i>=192
+    const px=near?x+Math.cos(i*2.85)*4.3:82+i%16
+    const py=near?y+Math.sin(i*2.85)*3.1:68+i%19
+    g.impact(px,py,-2,i*2.31,i%5,i%SPECIES.length,true)
+    if(i%24===23)g.draw(2,()=>false)
+  }
+  draw()
+  const before=memory()
+  await shot('Departure')
+  const road=()=>s.x+s.blockX*city.size
+  const moveUntil=end=>{
+    for(let ticks=0;road()<end&&ticks<6500;ticks++)sim.tick(1/120,1,0,1,0)
+    if(Math.abs(road()-end)>.06)throw Error('Lost travel distance at '+road())
+  }
+  for(let i=1;i<=11;i++){
+    moveUntil(x+i*city.size)
+    draw({time:s.time,flash:.12})
+    if(i===2||i===5||i===9)await shot('Block'+i)
+  }
+  moveUntil(city.span)
+  draw()
+  await shot('Before')
+  if(s.blockX!==0)throw Error('Unexpected origin before wrapping')
+  sim.tick(1/120,1,0,1,0)
+  draw()
+  await shot('Across')
+  if(s.blockX!==city.blocks||s.x>.1)throw Error('Missing world shift')
+  moveUntil(x+city.span-.021)
+  draw()
+  await shot('Lap')
+  if(g.visible!==4||g.layer.total!==32)throw Error('Missing live or settled bodies on return')
+  const after=memory()
+  for(let i=0;i<before.length;i++){
+    if(!before[i].every((v,k)=>v===after[i][k]))throw Error('Changed tile buffer '+i)
+  }
+  await send({log:'Lap in '+s.time.toFixed(2)+'s at '+s.x.toFixed(3)+', '+s.y.toFixed(3)+'. Identical blood, albedo, depth and normals.'})
+}
+
+async function survey({sim,view,step},shot){
+  const {city}=sim
+  sim.action(106,1803)
+  const s=sim.tick()
+  step(0)
+  view.zoom=view.target=31.5
+  const saved=new Set()
+  for(let i=0;i<city.blocks;i++)for(let j=0;j<city.blocks;j++){
+    const tile=city.block(i,j)
+    const x=city.cornerX+city.size*i+12,y=city.cornerY+city.size*j+12
+    const draw=(dx,dy,flash=.43)=>view.draw({...s,x:x+dx,y:y+dy,ax:.68,ay:.733,flash},0,silent,-1,0,0)
+    draw(-4,-6)
+    if(saved.has(tile.style))continue
+    saved.add(tile.style)
+    await shot('Lot'+tile.style)
+    if(tile.style<4){
+      draw(2.4,3.54,.18)
+      await shot('Rear'+tile.style)
+    }
+  }
+  if(saved.size!==8)throw Error('Missing district styles')
 }

@@ -3,10 +3,9 @@ import {pose,rand} from './art.js'
 
 // Billowing fuel fires and wind-blown embers share a draw across all wrecks.
 // The wet streak under each light is broken up by the same world-space grain.
-export function firelight(scene,lamps,noise){
+export function firelight(scene,glow,noise){
   const u={time:{value:0},wet:{value:0},wind:{value:0}}
-  const fires=lamps.filter(l=>l.type==='fire')
-  const random=rand(9204)
+  const capacity=160
   const options={transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:u}
   const sprite=new T.ShaderMaterial({...options,
     vertexShader:`
@@ -17,7 +16,7 @@ export function firelight(scene,lamps,noise){
         mv.xy+=vec2(position.x*instanceMatrix[0].x,position.y*instanceMatrix[1].y);
         gl_Position=projectionMatrix*mv;
         uv0=uv;
-        seed=fract(p.x*.317+p.z*.96);
+        seed=instanceMatrix[2].z;
       }`,
     fragmentShader:noise+`
       uniform float time,wind;
@@ -36,7 +35,7 @@ export function firelight(scene,lamps,noise){
       }`
   })
   const plane=new T.PlaneGeometry(1,1)
-  const flame=new T.InstancedMesh(plane,sprite,fires.length*3)
+  const flame=new T.InstancedMesh(plane,sprite,capacity*3)
   const reflections=new T.InstancedMesh(plane,new T.ShaderMaterial({...options,
     vertexShader:`
       varying vec2 world,tex;varying vec3 tint;
@@ -51,8 +50,8 @@ export function firelight(scene,lamps,noise){
       uniform float wet,time;
       varying vec2 world,tex;varying vec3 tint;
       void main(){
-        float grains=grit(world*vec2(47.,84.));
-        float puddle=grit(world*.57)*.62+grit(world*1.41)*.30+grit(world*vec2(4.,3.))*.08;
+        float grains=paving(world,vec2(47.,84.));
+        float puddle=paving(world,vec2(.57))*.62+paving(world,vec2(1.41))*.30+paving(world,vec2(4.,3.))*.08;
         float ripple=grit(vec2(tex.x*8.,tex.y*164.+time*1.9));
         float x=tex.x-.5+.13*(grains-.5)+.055*(ripple-.5);
         float y=tex.y;
@@ -60,21 +59,29 @@ export function firelight(scene,lamps,noise){
         strength*=.045+.78*smoothstep(.51,.91,puddle+.10*wet+.25*(ripple-.5));
         gl_FragColor=vec4(tint,strength*(.2+.65*grains));
       }`
-  }),lamps.length)
-  const c=new T.Color()
-  for(const [i,l] of lamps.entries()){
-    const k=l.type==='fire'?1:l.type==='red'?.46:.72
-    reflections.setMatrixAt(i,pose(l.x-1.04,l.y-1.04,.024,-Math.PI/4,2.1*k,4.62,1,0,-Math.PI/2))
-    reflections.setColorAt(i,c.setHex(l.color).multiplyScalar(k))
-  }
-  const points=[]
-  for(const [i,l] of fires.entries()){
-    for(let n=0;n<3;n++)flame.setMatrixAt(i*3+n,pose(l.x+(n-1)*.36,l.y+.08*random(),l.z+.21+random()*.23,0,1.05+random()*.4,1.21+random()*.62,1))
-    for(let n=0;n<19;n++)points.push(l.x,l.z,-l.y,random())
-  }
+  }),capacity)
+  const halos=new T.InstancedMesh(plane,new T.ShaderMaterial({...options,
+    uniforms:{glow:{value:glow}},
+    vertexShader:`
+      varying vec2 tex;varying vec3 tint;
+      void main(){
+        vec4 mv=modelViewMatrix*instanceMatrix[3];
+        mv.xy+=position.xy*instanceMatrix[0].x;
+        gl_Position=projectionMatrix*mv;
+        tex=uv;tint=instanceColor;
+      }`,
+    fragmentShader:`
+      varying vec2 tex;varying vec3 tint;
+      uniform sampler2D glow;
+      void main(){
+        gl_FragColor=vec4(tint,texture2D(glow,tex).a*.81);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }),capacity)
   const geo=new T.BufferGeometry()
-  geo.setAttribute('origin',new T.Float32BufferAttribute(points,4))
-  geo.setDrawRange(0,points.length/4)
+  const origin=new T.BufferAttribute(new Float32Array(capacity*19*4),4)
+  geo.setAttribute('origin',origin)
   const embers=new T.Points(geo,new T.ShaderMaterial({...options,
     vertexShader:`
       attribute vec4 origin;
@@ -97,14 +104,39 @@ export function firelight(scene,lamps,noise){
         gl_FragColor=vec4(1.,.43,.17,a);
       }`
   }))
-  for(const [i,obj] of [reflections,flame,embers].entries()){
-    obj.renderOrder=[1,4,10][i]
+  for(const [i,obj] of [reflections,flame,embers,halos].entries()){
+    obj.renderOrder=[1,4,10,4][i]
     obj.frustumCulled=false
     scene.add(obj)
   }
-  return state=>{
+  const update=state=>{
     u.time.value=state.time
     u.wind.value=state.wind
     u.wet.value=state.rain
   }
+  const c=new T.Color()
+  update.refresh=lamps=>{
+    if(lamps.length>capacity)throw Error('Street lights exceed the visible district')
+    reflections.count=halos.count=lamps.length
+    flame.count=0
+    let points=0
+    for(const [i,l] of lamps.entries()){
+      const k=l.type==='fire'?1:l.type==='red'?.46:.72
+      halos.setMatrixAt(i,pose(l.x,l.y,l.z,0,l.size))
+      halos.setColorAt(i,c.setHex(l.color))
+      reflections.setMatrixAt(i,pose(l.x-1.04,l.y-1.04,.024,-Math.PI/4,2.1*k,4.62,1,0,-Math.PI/2))
+      reflections.setColorAt(i,c.multiplyScalar(k))
+      if(l.type!=='fire')continue
+      const random=rand(l.seed)
+      for(let n=0;n<3;n++)flame.setMatrixAt(flame.count++,pose(l.x+(n-1)*.36,l.y+.08*random(),l.z+.21+random()*.23,0,1.05+random()*.4,1.21+random()*.62,random()))
+      for(let n=0;n<19;n++)origin.setXYZW(points++,l.x,l.z,-l.y,random())
+    }
+    for(const obj of [reflections,halos,flame]){
+      obj.instanceMatrix.needsUpdate=true
+      if(obj.instanceColor)obj.instanceColor.needsUpdate=true
+    }
+    origin.needsUpdate=true
+    geo.setDrawRange(0,points)
+  }
+  return update
 }

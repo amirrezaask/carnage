@@ -62,7 +62,8 @@ export class Gore {
     this.ground=ground
     this.layer=layer
     this.live=remains(batch,512)
-    this.tracks=new Uint8Array(256*256)
+    this.grid=ground.city.span*4
+    this.tracks=new Uint8Array(this.grid*this.grid)
     this.drops=batch(new T.Mesh(new T.IcosahedronGeometry(1,1),
       new T.MeshStandardMaterial({roughness:.24,metalness:.03})),flecks)
     const plane=new T.PlaneGeometry(1,1)
@@ -82,6 +83,10 @@ export class Gore {
     this.boots=0
     this.lastStep=null
   }
+  cell(x,y){
+    const n=this.grid
+    return (x%n+n)%n+n*((y%n+n)%n)
+  }
   footsteps(s){
     if(!s.moving)return
     const foot=Math.floor(s.gait*2)
@@ -89,7 +94,7 @@ export class Gore {
     if(prev&&prev.foot===foot)return
     this.lastStep={x:s.x,y:s.y,foot}
     if(!prev)return
-    const print=this.tracks[Math.floor(s.x*4+128)+256*Math.floor(s.y*4+128)]
+    const print=this.tracks[this.cell(Math.floor(s.x*4),Math.floor(s.y*4))]
     if(print){
       this.boots=7
       this.acidBoots=print===2
@@ -131,9 +136,9 @@ export class Gore {
     const remains={x,y,t,yaw,kind,seed,side,slide,skew,broken,gun,force,acid,parts,padding}
     this.husks.push(remains)
     // Keep footprints working on old pools after all geometry has settled.
-    const gx=Math.floor(x*4+128),gy=Math.floor(y*4+128)
+    const gx=Math.floor(x*4),gy=Math.floor(y*4)
     for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
-      if(i*i+j*j<=18)this.tracks[gx+i+256*(gy+j)]=acid?2:1
+      if(i*i+j*j<=18)this.tracks[this.cell(gx+i,gy+j)]=acid?2:1
     }
     // Major kills cast a second spray and a drag mark on the opposite side.
     this.ground.add(x,y,yaw+(gun===4?pi:side*.86),size*.79,size*.75,false,seed+1)
