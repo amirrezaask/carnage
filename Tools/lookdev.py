@@ -48,9 +48,8 @@ for i in range(-3,3):
             place('DepotCrate',(10.1,k,0) if not side else (k,10.1,0),side*1.6,0,1.52)
             place('WorkLight',(10.1,k,.46) if not side else (k,10.1,.46),1.2+side*1.57,0,1.52)
             light((9.51,k,.95) if not side else (k,9.51,.95),(1,.46,.17),156,.25)
-place('Zone',(3.17,-3.87,.007),math.pi/2,0,.98)
-place('Zone',(-9.01,2.87,.007),math.pi/2,0,.94)
-place('Operator',(0,0,.012),-.261)
+place('Zone',(3.17,-3.87,.007),0,0,.84)
+place('Operator',(0,0,.012),-1.024)
 used=[]
 for i in range(120):
     a=random.random()*math.tau
@@ -62,13 +61,13 @@ for i in range(120):
     if any((u-x)**2+(v-y)**2<(rr+r)**2 for u,v,rr in used):continue
     used.append((x,y,r))
     place(name,(x,y,.04),a+math.pi+random.uniform(-.17,.17),0,random.uniform(.91,1.09))
-light((-.83,-1.62,4.7),(.64,.82,1),610,1.41)
+light((-.83,-1.62,4.7),(.64,.82,1),975,1.17)
 light((-6.6,2.6,3.8),(1,.239,.062),382,1.36)
 light((3,4.3,6.7),(.38,.67,1),830,1.8)
 light((-.05,-8,3.7),(.38,.57,1),295,.81)
 light((7,-6,5.8),(.38,.57,1),568,1.58)
 light((-8,-6,5.8),(.38,.57,1),568,1.58)
-light((1.22,-.035,1.44),(1,.455,.12),23,.31)
+light((1.22,-.035,1.44),(1,.455,.12),64,.31)
 
 def weather():
     mat=bpy.data.materials.new('Steam')
@@ -112,7 +111,7 @@ def weather():
         scene.collection.objects.link(clone)
     rain=bpy.data.curves.new('Rain','CURVE')
     rain.dimensions='3D'
-    rain.bevel_depth=.0032
+    rain.bevel_depth=.0021
     rain.bevel_resolution=0
     rain_obj=bpy.data.objects.new('Downpour',rain)
     scene.collection.objects.link(rain_obj)
@@ -134,7 +133,7 @@ def weather():
 weather()
 world=bpy.data.worlds.new('Night')
 scene.world=world
-world.color=(.081,.109,.158)
+world.color=(.119,.135,.175)
 camera=bpy.data.cameras.new('Play')
 camera.type='ORTHO'
 camera.ortho_scale=30.5
@@ -144,11 +143,11 @@ cam.location=(-23,-23,34.4)
 cam.rotation_euler=(-cam.location).to_track_quat('-Z','Y').to_euler()
 scene.camera=cam
 scene.render.engine='CYCLES'
-scene.cycles.samples=10
+scene.cycles.samples=22
 scene.cycles.use_denoising=True
 scene.cycles.max_bounces=3
-scene.render.resolution_x=1440
-scene.render.resolution_y=810
+scene.render.resolution_x=1920
+scene.render.resolution_y=1080
 scene.render.resolution_percentage=100
 scene.render.filepath=str(root/'Intermediate'/'Study.png')
 scene.view_settings.look='AgX - Medium High Contrast'

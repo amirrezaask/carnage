@@ -46,6 +46,7 @@ class CARNAGE_API AStormMode : public AGameModeBase
     UPROPERTY()
     TArray<TObjectPtr<USoundWave>> Effects;
     bool MusicOn = true;
+    void ResetRun();
     void BuildYard();
     void DrawWorld();
 };

@@ -21,23 +21,36 @@
 
 namespace
 {
-enum Material
+enum EPart
 {
-    Slab,
-    Iron,
-    Paint,
-    Grate,
-    Suit,
-    Helmet,
-    Rifle,
-    Flesh,
+    Deck,
+    Turbine,
+    Drain,
+    Zone,
+    WorkLight,
+    DepotCrate,
+    Pipe,
+    Soldier,
+    Runner,
+    Brute,
+    Spitter,
+    Leaper,
+    Sidearm,
+    PumpGun,
+    Carbine,
+    Rotary,
+    Launcher,
     Muscle,
     Bile,
-    Bone,
     Blood,
     Brass,
-    Count
+    PartCount
 };
+constexpr const TCHAR *Names[] = {
+    TEXT("Deck"),    TEXT("Turbine"),  TEXT("Drain"),   TEXT("Zone"),   TEXT("WorkLight"), TEXT("DepotCrate"),
+    TEXT("Pipe"),    TEXT("Operator"), TEXT("Runner"),  TEXT("Brute"),  TEXT("Spitter"),   TEXT("Leaper"),
+    TEXT("Sidearm"), TEXT("PumpGun"),  TEXT("Carbine"), TEXT("Rotary"), TEXT("Launcher")};
+static_assert(UE_ARRAY_COUNT(Names) == Muscle);
 const FRotator Angle(-50, 45, 0);
 FVector At(Night::Point P, float Z)
 {
@@ -63,12 +76,19 @@ AStormMode::AStormMode()
     DefaultPawnClass = nullptr;
     HUDClass = AStormHUD::StaticClass();
 }
+void AStormMode::ResetRun()
+{
+    Field = Night::Arena(FPlatformTime::Cycles());
+    Field.player = {1800, 1800};
+    Field.aim = {.95f, -.3f};
+    Highlight = 1;
+}
 void AStormMode::BeginPlay()
 {
     Super::BeginPlay();
-    Field = Night::Arena(FPlatformTime::Cycles());
+    ResetRun();
     auto *World = GetWorld();
-    View = World->SpawnActor<ACameraActor>(-Angle.Vector() * 4600, Angle);
+    View = World->SpawnActor<ACameraActor>(At(Field.player, 80) - Angle.Vector() * 4600, Angle);
     auto *Camera = View->GetCameraComponent();
     Camera->SetProjectionMode(ECameraProjectionMode::Orthographic);
     Camera->SetOrthoWidth(Zoom);
@@ -82,14 +102,16 @@ void AStormMode::BeginPlay()
         PC->DefaultMouseCursor = EMouseCursor::Crosshairs;
         PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
     }
-    auto Sound = [](const TCHAR* Name) {
-        const FString Path = FString::Printf(TEXT("/Game/Carnage/Audio/%s.%s"),Name,Name);
-        return LoadObject<USoundWave>(nullptr,*Path,nullptr,LOAD_NoWarn);
+    auto Sound = [](const TCHAR *Name) {
+        const FString Path = FString::Printf(TEXT("/Game/Carnage/Audio/%s.%s"), Name, Name);
+        return LoadObject<USoundWave>(nullptr, *Path, nullptr, LOAD_NoWarn);
     };
-    for(const TCHAR* Name : {TEXT("shot"),TEXT("pump"),TEXT("thump"),TEXT("hit"),TEXT("snarl")})
+    for (const TCHAR *Name : {TEXT("shot"), TEXT("pump"), TEXT("thump"), TEXT("hit"), TEXT("snarl")})
         Effects.Add(Sound(Name));
-    if(auto* Rain=Sound(TEXT("storm"))) RainLoop=UGameplayStatics::SpawnSound2D(this,Rain,.38f);
-    if(auto* Track=Sound(TEXT("pulse"))) Music=UGameplayStatics::SpawnSound2D(this,Track,.32f);
+    if (auto *Rain = Sound(TEXT("storm")))
+        RainLoop = UGameplayStatics::SpawnSound2D(this, Rain, .38f);
+    if (auto *Track = Sound(TEXT("pulse")))
+        Music = UGameplayStatics::SpawnSound2D(this, Track, .32f);
     BuildYard();
     DrawWorld();
 }
@@ -112,51 +134,64 @@ void AStormMode::BuildYard()
     Root->RegisterComponent();
     auto *Box = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
     auto *Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-    const FLinearColor Colors[] = {{.088f, .112f, .126f}, {.042f, .052f, .06f}, {.82f, .42f, .06f},
-                                   {.014f, .018f, .021f}, {.16f, .21f, .14f},   {.64f, .56f, .38f},
-                                   {.038f, .04f, .045f},  {.68f, .36f, .29f},   {.37f, .043f, .025f},
-                                   {.78f, .94f, .065f},   {.88f, .8f, .59f},    {.29f, .007f, .013f},
-                                   {1, .63f, .18f}};
-    Poses.SetNum(Count);
-    for (int32 I = 0; I < Count; ++I)
+    const FLinearColor Colors[] = {
+        {.31f, .012f, .02f}, {.9f, .79f, .06f}, {.19f, .002f, .005f}, {1, .63f, .18f}};
+    Poses.SetNum(PartCount);
+    for (int32 I = 0; I < PartCount; ++I)
     {
         auto *M = NewObject<UInstancedStaticMeshComponent>(Host);
         M->SetupAttachment(Root);
         M->SetMobility(EComponentMobility::Movable);
         M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         M->SetCanEverAffectNavigation(false);
-        M->SetStaticMesh((I >= Flesh && I <= Blood) || I == Helmet ? Ball : Box);
-        M->SetCastShadow(I != Blood && I != Brass);
+        if (I < Muscle)
+        {
+            const FString Path =
+                FString::Printf(TEXT("/Game/Carnage/Models/%s/SM_%s.SM_%s"), Names[I], Names[I], Names[I]);
+            auto *Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
+            M->SetStaticMesh(Mesh);
+        }
+        else
+            M->SetStaticMesh(I == Brass ? Box : Ball);
+        M->SetCastShadow(I != Blood && I != Brass && I != Zone && I != Drain);
         M->RegisterComponent();
-        auto *Mat = M->CreateDynamicMaterialInstance(0);
-        if (Mat)
-            Mat->SetVectorParameterValue(TEXT("Color"), Colors[I]);
+        if (I >= Muscle)
+        {
+            auto *Mat = M->CreateDynamicMaterialInstance(0);
+            if (Mat)
+                Mat->SetVectorParameterValue(TEXT("Color"), Colors[I - Muscle]);
+        }
         Meshes.Add(M);
     }
-    auto Block = [&](int32 Id, FVector Center, FVector Size, float Yaw = 0) {
-        Meshes[Id]->AddInstance(FTransform(FRotator(0, Yaw, 0), Center, Size / 100));
+    auto Place = [&](int Id, FVector Center, float Yaw = 0, float Scale = 1, float Pitch = 0) {
+        Meshes[Id]->AddInstance(FTransform(FRotator(Pitch, Yaw, 0), Center, FVector(Scale)));
     };
     for (int X = -8; X < 8; ++X)
         for (int Y = -8; Y < 8; ++Y)
-            Block(Slab, {400. * X + 200, 400. * Y + 200, -12}, {398, 398, 24});
-    Block(Grate, {0, 0, -18}, {6500, 6500, 24});
+            Place(Deck, {400. * X + 200, 400. * Y + 200, 0}, 90 * ((X * 13 + Y * 7) % 4));
+    for (int X = -2; X <= 2; ++X)
+        for (int Y = -8; Y < 8; ++Y)
+            Place(Drain, {1200. * X + 50, 400. * Y + 200, 0});
+    for (int X = -1; X <= 1; ++X)
+        for (int Y = -1; Y <= 1; ++Y)
+        {
+            Place(Zone, {X * 1800. + 285, Y * 1800. - 375, 1});
+            Lamp(World, {X * 1800., Y * 1800., 595}, {.49f, .69f, 1}, 3800, 1560);
+        }
     for (int Side = 0; Side < 4; ++Side)
     {
-        const FRotator Rot(0, Side * 90, 0);
-        auto Wall = [&](int Id, FVector Center, FVector Size) {
-            Block(Id, Rot.RotateVector(Center), Size, Rot.Yaw);
-        };
-        Wall(Iron, {3170, 0, 180}, {170, 6400, 360});
-        Wall(Paint, {2940, 0, 1}, {9, 6000, 1});
-        Wall(Grate, {1570, 0, 1}, {63, 6000, 2});
-        for (int I = -60; I < 60; ++I)
-            Wall(Iron, {1570, I * 50., 3}, {60, 15, 2});
-        for (int I = -5; I <= 5; ++I)
+        FRotator R(0, Side * 90, 0);
+        for (int I = -5; I < 5; ++I)
         {
-            Wall(Grate, {3070, I * 560., 230}, {115, 96, 460});
-            Wall(Paint, {3005, I * 560., 250}, {22, 65, 18});
+            double Y = 600. * I + 300;
+            Place(Turbine, R.RotateVector({3130, Y, 0}), R.Yaw);
+            Place(Pipe, R.RotateVector({3050, Y - 300, 415}), R.Yaw + 90, 7.f, -90);
+            Lamp(World, R.RotateVector({2970, Y - 275, 256}), {1, .32f, .065f}, 6900, 955);
             if (I % 2 == 0)
-                Lamp(World, Rot.RotateVector({2870, I * 560., 280}), {1, .32f, .065f}, 6000, 1060);
+            {
+                Place(DepotCrate, R.RotateVector({2990, Y, 0}), R.Yaw, 1.43f);
+                Place(WorkLight, R.RotateVector({2990, Y, 44}), R.Yaw + 90, 1.5f);
+            }
         }
     }
 }
@@ -187,7 +222,7 @@ void AStormMode::Tick(float Seconds)
     else if (Run.phase == Night::Phase::Dead)
     {
         if (Press(EKeys::Enter))
-            Field = Night::Arena(FPlatformTime::Cycles());
+            ResetRun();
     }
     else if (Press(EKeys::R))
         Run.load();
@@ -203,11 +238,13 @@ void AStormMode::Tick(float Seconds)
         const auto Aim = Origin + Ray * ((80 - Origin.Z) / Ray.Z);
         Facing = {float(Aim.X) - Field.player.x, float(Aim.Y) - Field.player.y};
     }
-    if(Press(EKeys::M)) {
-        MusicOn=!MusicOn;
-        if(Music) Music->SetPaused(!MusicOn);
+    if (Press(EKeys::M))
+    {
+        MusicOn = !MusicOn;
+        if (Music)
+            Music->SetPaused(!MusicOn);
     }
-    const int PreviousKills=Run.kills, PreviousHp=Run.hp, PreviousRounds=Run.rounds[Run.selected];
+    const int PreviousKills = Run.kills, PreviousHp = Run.hp, PreviousRounds = Run.rounds[Run.selected];
     float Left = FMath::Min(Seconds, .15f);
     while (Left > 0)
     {
@@ -215,18 +252,23 @@ void AStormMode::Tick(float Seconds)
         Field.advance(Dt, Move.turn(PI * .25f), Facing, Held(EKeys::LeftMouseButton));
         Left -= Dt;
     }
-    auto Play=[this](int Index, float Gain, float Pitch) {
-        if(Effects[Index]) UGameplayStatics::PlaySound2D(this,Effects[Index],Gain,Pitch*FMath::FRandRange(.94f,1.06f));
+    auto Play = [this](int Index, float Gain, float Pitch) {
+        if (Effects[Index])
+            UGameplayStatics::PlaySound2D(this, Effects[Index], Gain, Pitch * FMath::FRandRange(.94f, 1.06f));
     };
-    if(Run.rounds[Run.selected]<PreviousRounds) {
-        const int Shots[]={0,1,0,0,2};
-        const float Gains[]={.55f,.65f,.38f,.25f,.76f};
-        const float Pitch[]={1,1,.84f,.67f,1};
-        Play(Shots[Run.selected],Gains[Run.selected],Pitch[Run.selected]);
+    if (Run.rounds[Run.selected] < PreviousRounds)
+    {
+        const int Shots[] = {0, 1, 0, 0, 2};
+        const float Gains[] = {.55f, .65f, .38f, .25f, .76f};
+        const float Pitch[] = {1, 1, .84f, .67f, 1};
+        Play(Shots[Run.selected], Gains[Run.selected], Pitch[Run.selected]);
     }
-    if(Run.kills>PreviousKills) Play(3,.45f,1);
-    if(Run.hp<PreviousHp) Play(4,.59f,1);
-    if(RainLoop) RainLoop->SetVolumeMultiplier(.025f+.55f*Field.weather.rain);
+    if (Run.kills > PreviousKills)
+        Play(3, .45f, 1);
+    if (Run.hp < PreviousHp)
+        Play(4, .59f, 1);
+    if (RainLoop)
+        RainLoop->SetVolumeMultiplier(.025f + .55f * Field.weather.rain);
     View->SetActorLocation(At(Field.player, 80) - Angle.Vector() * 4600);
     Moon->GetLightComponent()->SetIntensity(2.6f - Field.weather.rain + Field.weather.flash * 18);
     Mist->GetComponent()->SetFogDensity(Field.weather.fog);
@@ -245,47 +287,23 @@ void AStormMode::DrawWorld()
     };
     const auto Player = At(Field.player, 0);
     const auto Look = At(Field.aim, 0).Rotation();
-    auto Gear = [&](int Id, FVector P, FVector Size) {
-        Piece(Id, Player + Look.RotateVector(P), Size, Look);
-    };
-    Gear(Suit, {0, 0, 108}, {45, 65, 68});
-    Gear(Helmet, {4, 0, 159}, {42, 42, 42});
-    Gear(Rifle, {20, 0, 159}, {11, 31, 11});
-    Gear(Rifle, {-25, 0, 115}, {18, 52, 54});
-    for (int Side : {-1, 1})
-    {
-        Gear(Suit, {Side * 11., Side * 18., 42}, {26, 24, 80});
-        Gear(Rifle, {Side * 11. + 7, Side * 18., 10}, {37, 24, 18});
-        Gear(Suit, {22, Side * 31., 123}, {56, 18, 21});
-    }
-    Gear(Rifle, {56, 12, 126}, {Field.run.selected == 0 ? 40. : 97., 16, 20});
-    Gear(Brass, {0, -33, 128}, {12, 18, 23});
+    Piece(Soldier, Player, FVector(100), Look);
     for (const auto &E : Field.foes)
     {
-        const bool Big = E.kind == Night::Kind::Brute;
-        const bool Leap = E.kind == Night::Kind::Leaper;
         const auto R = At(Field.player - E.pos, 0).Rotation();
         float Height = E.leap > 0 && E.leap < .46f ? 130 * FMath::Sin(PI * E.leap / .46f) : 0;
         const auto Base = At(E.pos, Height);
-        const double Scale = Big ? 1.8 : 1;
-        auto Body = [&](int Id, FVector Offset, FVector Size) {
-            Piece(Id, Base + R.RotateVector(Offset * Scale), Size * Scale, R);
-        };
-        int Skin = Big || Leap ? Muscle : Flesh;
-        Body(Skin, {0, 0, Big ? 71. : 52.}, {99, Big ? 90. : 53., Big ? 92. : 55.});
-        Body(Skin, {48, 0, 48}, {45, 44, 43});
-        Body(E.kind == Night::Kind::Spitter ? Bile : Bone, {61, 0, 40}, {25, 32, 23});
-        const float Stride = FMath::Sin(Clock * 13 + E.pos.x * .002f) * 17;
-        for (int Side : {-1, 1})
-        {
-            Body(Skin, {29 + Side * Stride, Side * 34., 31}, {26, Big ? 29. : 17., 61});
-            Body(Skin, {-31 - Side * Stride, Side * 24., 27}, {Leap ? 57. : 33., 23, 52});
-            Body(Bone, {35 + Side * Stride, Side * 36., 7}, {27, 12, 13});
-        }
-        if (Leap)
-            Body(Bone, {-18, 0, 80}, {82, 14, 18});
+        const int Id = Runner + static_cast<int>(E.kind);
+        const double Gait = FMath::Sin(Clock * (Id == Brute ? 7 : 13) + E.pos.x * .002f);
+        Piece(Id, Base + FVector(0, 0, FMath::Abs(Gait) * 4), FVector(100),
+              FRotator(Gait * 3, R.Yaw, Gait * 2));
         if (E.leap > .46f)
             Piece(Brass, Base + At(E.direction * 310, 6), {620, 4, 3}, At(E.direction, 0).Rotation());
+    }
+    if (Field.run.phase == Night::Phase::Shop)
+    {
+        auto Location = Player - Angle.Vector() * 1650 + Angle.RotateVector({0, 0, Zoom * .12});
+        Piece(Sidearm + Highlight, Location, FVector(Zoom * .22), FRotator(0, Clock * 41, 0));
     }
     for (const auto &B : Field.acid)
         Piece(Bile, At(B.pos, 66), {32, 32, 32});
@@ -304,7 +322,7 @@ void AStormMode::DrawWorld()
         const FVector A = Player + Look.RotateVector({70, 12, 126}), B = At(T.end, 63);
         Piece(Brass, (A + B) * .5, {(B - A).Size(), 2, 2}, (B - A).Rotation());
     }
-    for (int I = Suit; I < Count; ++I)
+    for (int I = Soldier; I < PartCount; ++I)
     {
         auto *M = Meshes[I].Get();
         auto &List = Poses[I];
@@ -358,8 +376,8 @@ void AStormHUD::DrawHUD()
             DrawRect({1, 0, 0, .09f}, 0, 0, W, H);
         return;
     }
-    DrawRect(Ink, 0, 0, W, H);
-    const float Left = W * .5f - 355 * S, Top = H * .5f - 238 * S;
+    DrawRect(Ink, 0, H * .29f, W, H * .71f);
+    const float Left = W * .5f - 355 * S, Top = H * .5f - 123 * S;
     if (Run.phase == Night::Phase::Dead)
     {
         TextAt(TEXT("SIGNAL LOST"), Left, Top + 120 * S, 2.1f, Red);
