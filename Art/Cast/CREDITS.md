@@ -1,0 +1,15 @@
+# Carnage model credits
+
+These assets are licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The original GLB files are from the [Objaverse 1.0 collection by Allen Institute for AI](https://huggingface.co/datasets/allenai/objaverse), [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). Individual works retain their own licenses. Models are reposed, normalized in scale and orientation, and optimized for rendering.
+
+- **Operator** — [FSB Operator](https://sketchfab.com/models/43a561e941704eefb1ab0614be4f0049) by SpatialNeglect
+  - [AKS-74u](https://skfb.ly/6RpVZ) by N-GONE. Clothing contributions by ErhanMatur, Bzovius, SrGeneroso, shedmon, Albin and Mayess.
+- **Runner** — [Grimhound Rig](https://sketchfab.com/models/417f6ff2d90043a7ab061d560801be93) by DM-913
+- **Brute** — [Monster](https://sketchfab.com/models/4cb82518b83e4176a4b131273b6294c5) by DJMaesen
+- **Spitter** — [Four Legged Predator](https://sketchfab.com/models/7f68f9daa698433299092bfecaae4e9e) by Timsblends
+- **Leaper** — [Subject 7](https://sketchfab.com/models/a812fc8bcd294e2392115b61868a0f15) by legitbanana
+- **Sidearm** — [Heckler & Koch USP Pistol](https://sketchfab.com/models/972e3643000246e8959a6df509557bcc) by Urpo
+- **PumpGun** — [Remington 870 Tactical Shotgun](https://sketchfab.com/models/7c8a8f89d3464573bea6bf06082677a1) by Johan Pindeville
+- **Carbine** — [M16 Assault Rifle](https://sketchfab.com/models/339d0f7b21024387853dd926a5d51b50) by SpatialNeglect
+- **Rotary** — [M134 handheld (Minigun)](https://sketchfab.com/models/8f008c3e18934707a834cde8c72364f5) by Alexander_Borisevich
+- **Launcher** — [RPG-7](https://sketchfab.com/models/01c0fa7bb9e0439cac27264b3119a3fd) by Tactical_Beard

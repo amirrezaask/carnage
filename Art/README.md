@@ -6,3 +6,4 @@ Blender 4.5 imports the following [CC0 assets](https://polyhaven.com/license) fr
 - [Old Military Crate](https://polyhaven.com/a/old_military_crate)
 - [Modular Industrial Pipes 01](https://polyhaven.com/a/modular_industrial_pipes_01)
 - [Hangar Concrete Floor](https://polyhaven.com/a/hangar_concrete_floor) at 2K with adjusted wet roughness in Tools/model.py
+- [Rusty Metal 04](https://polyhaven.com/a/rusty_metal_04) on turbine bays.
