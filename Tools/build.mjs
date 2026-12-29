@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process'
 import {mkdir,readFile,copyFile,writeFile,stat} from 'node:fs/promises'
 import {constants} from 'node:fs'
 import {fileURLToPath} from 'node:url'
-import {CAST,SPECIES} from '../web/runtime.js'
+import {CAST,SPECIES,AUDIO} from '../web/runtime.js'
 
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const review=process.argv.includes('--review')
@@ -26,7 +26,7 @@ run('python3','Tools/check_art.py')
 run('cargo','build','--release','--locked','--target','wasm32-unknown-unknown',...(review?['--features','review']:[]))
 await copy('target/wasm32-unknown-unknown/release/carnage.wasm','carnage.wasm')
 await Promise.all(files.map((file,i)=>copy(file,'art/'+glbs[i]+'.glb')))
-for(const name of ['pulse','storm','shot','pump','thump','snarl','hit']) await copy('Art/Audio/'+name+'.wav','audio/'+name+'.wav')
+for(const name of AUDIO)await copy('Art/Audio/'+name,'audio/'+name)
 await writeFile(destination+'/CREDITS.md',[
   await read('Art/Cast/CREDITS.md'),await read('Art/README.md'),
   '# Audio\n\nOriginal music, weather and effects generated for Carnage with Sound.\n',

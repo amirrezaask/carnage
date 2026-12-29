@@ -5,6 +5,7 @@ export const GUNS = ['Sidearm', 'PumpGun', 'Carbine', 'Rotary', 'Launcher']
 export const SPECIES = ['Runner', 'Brute', 'Spitter', 'Leaper']
 export const CAST = ['Operator', ...SPECIES, ...GUNS]
 export const WEAPONS = ['Pistol','Pump shotgun','Assault rifle','Minigun','Rocket launcher']
+export const AUDIO = ['pistol','scatter','rifle','rotary','launch','lock','hit','spin','coast','thump','snarl','storm','pulse'].map(n=>n+'.wav').concat('metal.mp3')
 
 // The view lives until the next call to the WebAssembly module. Only one
 // crossing is needed per frame, even when the arena is full.

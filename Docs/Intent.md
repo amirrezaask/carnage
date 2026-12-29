@@ -9,3 +9,5 @@ A tactical soldier faces escalating waves of biological mutants. WASD movement, 
 Five weapons cover the pistol, shotgun, assault rifle, minigun and launcher. The four enemy roles are runner, brute, spitter and leaper. Leave a trail of blood, remains, alien fluid and weapon-dependent damage. Bound the effects cost. Profile a late wave with at least 200 visible attackers at 1080p on the M5 Pro before claiming 60 FPS.
 
 After playing the Rust build, AMIRREZA asked for a closer combat view, long-lasting bodies and gore, and a stronger burst of blood on every hit. Keep the wide title composition and manual zoom. The trail should survive armory visits and be visible when revisiting a part of the yard.
+
+Target adult players with explicit body horror. Heavy weapons can split a creature into recognizable pieces. Push the weight and width of gunfire as damage levels rise. Use an original industrial metal combat track and distinct, punchy gunshots for each weapon. Keep the existing separate music and effects controls.

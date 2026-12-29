@@ -90,6 +90,7 @@ async function boot(){
   }
   function returnHome(){
     paused=false;guide=-1
+    audio.setPaused(false)
     view.cast.reset();action(HOME);tick()
     lastPhase=TITLE;setScreen('title')
   }
@@ -103,6 +104,7 @@ async function boot(){
   function pause(on){
     if(s.phase!==COMBAT)return
     paused=on
+    audio.setPaused(on)
     setScreen(paused?'pause':'combat')
     previous=performance.now()
   }
@@ -117,7 +119,7 @@ async function boot(){
     const g=s.guns[slot]
     if(!action(BUY,slot)){text('receipt',g.level===5?'Fully upgraded':'Need '+money(g.price-s.cash)+' more');return}
     text('receipt',g.level?'Upgrade installed':'Equipped')
-    audio.play('pump',.23,1.26)
+    audio.play('lock',.48,1.19)
     tick();lastUI=''
   }
   function nextWave(){
@@ -277,7 +279,7 @@ async function boot(){
       const [ax,ay]=touch?[tx-ty,-tx-ty]:view.aim(mouseX,mouseY)
       if(controls)tick(dt,...controls)
       else tick(dt,up+right,up-right,ax,ay,firing||click||touch)
-      click=false;hud();audio.mix(s.rain)
+      click=false;hud();audio.mix(s)
     }
     view.draw(s,dt,audio,guide,slot,spin)
   }

@@ -9,12 +9,12 @@ final class LocalFiles: NSObject, WKURLSchemeHandler {
     private let types = [
         "css": "text/css", "js": "text/javascript", "html": "text/html",
         "wasm": "application/wasm", "png": "image/png", "wav": "audio/wav",
-        "glb": "model/gltf-binary", "md": "text/plain"
+        "glb": "model/gltf-binary", "md": "text/plain", "mp3": "audio/mpeg"
     ]
 
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         guard let url = task.request.url, url.host == "yard",
-              url.path.range(of: #"^/(?:art/|audio/)?[a-zA-Z0-9_-]+\.[a-z]+$"#, options: .regularExpression) != nil,
+              url.path.range(of: #"^/(?:art/|audio/)?[a-zA-Z0-9_-]+\.[a-z0-9]+$"#, options: .regularExpression) != nil,
               let type = types[url.pathExtension] else {
             task.didFailWithError(URLError(.badURL))
             return

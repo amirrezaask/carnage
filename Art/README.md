@@ -7,3 +7,7 @@ Blender 4.5 imports the following [CC0 assets](https://polyhaven.com/license) fr
 - [Modular Industrial Pipes 01](https://polyhaven.com/a/modular_industrial_pipes_01)
 - [Hangar Concrete Floor](https://polyhaven.com/a/hangar_concrete_floor) at 2K with adjusted wet roughness in Tools/model.py
 - [Rusty Metal 04](https://polyhaven.com/a/rusty_metal_04) on turbine bays.
+
+## Audio
+
+Turbine Yard is an original 102.4-second instrumental metal cue generated for Carnage with Sound. It plays during combat. The title and armory use a quieter electronic cue. Weapons combine new Sound recordings with the original Carnage effects, trimmed, layered and levelled for different firing rates. The rotary weapon has separate spin and wind-down layers.

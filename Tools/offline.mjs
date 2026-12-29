@@ -17,7 +17,7 @@ try{
   const files=['carnage.wasm']
   for(const category of ['art','audio']){
     for(const name of (await readdir(category)).sort()){
-      if(/\.(glb|wav)$/.test(name))files.push(category+'/'+name)
+      if(/\.(glb|wav|mp3)$/.test(name))files.push(category+'/'+name)
     }
   }
   for(const file of files){

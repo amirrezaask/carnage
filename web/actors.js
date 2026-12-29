@@ -55,7 +55,7 @@ export class Cast {
       const yaw=Math.atan2(dy,dx)
       if(what===0){
         if(!shot){
-          audio.shot(gun);shot=true
+          audio.shot(gun,state.guns[gun].level);shot=true
           const a=Math.atan2(state.ay,state.ax)
           this.burst={x,y,t,a,gun}
           this.kick=gun===4?.94:gun===1?.71:.32
@@ -67,8 +67,8 @@ export class Cast {
         if(gun!==4)this.traces.push({x,y,t,dx:dx-x,dy:dy-y})
       }else if(what===1||what===2){
         this.gore.impact(x,y,t,yaw,gun,kind,what===1)
-        if(!hit){audio.play('hit',what===1?.59:.31,what===1?.97:1.13);hit=true}
-      }else if(what===3){this.hot.push({x,y,t});audio.play('thump',.54,.8);this.kick=1.2}
+        if(!hit){audio.play('hit',what===1?1.39:.72,what===1?.94:1.13);hit=true}
+      }else if(what===3){this.hot.push({x,y,t});audio.play('thump',1.31,.78);this.kick=1.2}
       else if(what===4)this.gore.impact(x,y,t,0,0,2,false,true)
       else if(what===5)audio.play('snarl',.62)
     }
