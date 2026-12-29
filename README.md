@@ -38,4 +38,4 @@ From the repository root, use `Tools/test.sh` for the portable C++ simulation ch
 - Tools/model.py builds the industrial bays, drainage strips and marked concrete and assembles the licensed props.
 - Art/Audio holds the original audio generated for Carnage with Sound.
 
-Run `Tools/mac.sh review` for an unattended 1080p windowed check of the deployment screen, combat, armory, defeat and 200-creature scene. It writes frames to Saved/Screenshots and records throughput in the project log. This is an editor development run with an animated crowd. Profile a packaged combat wave separately.
+Run `Tools/mac.sh review` for an unattended 1080p windowed check of the deployment screen, combat, armory, defeat and swarm scenes. It writes frames to Saved/Screenshots. The project log measures the animated 200-creature title scene and a simulated wave 25 with automatic firing and 240 attackers. The onscreen count samples projected body centers across the screen every 20 frames. This is a development check using the editor executable. Profile a packaged build separately.

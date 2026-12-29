@@ -57,6 +57,7 @@ class CARNAGE_API AStormMode : public AGameModeBase
     bool bReview = false;
     int32 ReviewFrame = 0;
     double ReviewStart = 0;
+    int32 ReviewMinimum = 240;
     void Review();
     void ResetRun();
     void Stage(int Count);

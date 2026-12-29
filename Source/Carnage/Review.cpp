@@ -73,6 +73,43 @@ void AStormMode::Review()
         Snapshot(TEXT("Crowd"));
     }
     if (ReviewFrame == 560)
+    {
+        bReadyScreen = false;
+        ResetRun();
+        Stage(240);
+        Field.run.wave = 25;
+        Field.run.alive = int(Field.foes.size());
+        Field.run.remaining = 254 - Field.run.alive;
+        Field.run.level[3] = 3;
+        Field.run.rounds[3] = Night::guns[3].capacity;
+        Field.run.selected = 3;
+    }
+    if (ReviewFrame == 575)
+        ReviewStart = FPlatformTime::Seconds();
+    if (ReviewFrame >= 575 && ReviewFrame <= 755 && ReviewFrame % 20 == 15)
+    {
+        auto *PC = GetWorld()->GetFirstPlayerController();
+        int32 W = 0, H = 0, Inside = 0;
+        PC->GetViewportSize(W, H);
+        for (const auto &E : Field.foes)
+        {
+            FVector2D Pixel;
+            if (PC->ProjectWorldLocationToScreen(FVector(E.pos.x, E.pos.y, 70), Pixel) &&
+                Pixel.X >= 0 && Pixel.X < W && Pixel.Y >= 0 && Pixel.Y < H)
+                ++Inside;
+        }
+        ReviewMinimum = FMath::Min(ReviewMinimum, Inside);
+        if (ReviewFrame == 755)
+        {
+            const double Elapsed = FPlatformTime::Seconds() - ReviewStart;
+            UE_LOG(LogTemp, Display,
+                   TEXT("Carnage combat review: %dx%d, min %d onscreen centers, %d kills, hp %d, %.1f FPS over %.2fs"),
+                   W, H, ReviewMinimum, Field.run.kills, Field.run.hp, 180. / Elapsed, Elapsed);
+        }
+    }
+    if (ReviewFrame == 632)
+        Snapshot(TEXT("Swarm"));
+    if (ReviewFrame == 770)
         FPlatformMisc::RequestExit(false);
 #endif
 }
