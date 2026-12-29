@@ -15,3 +15,5 @@ Target adult players with explicit body horror. Heavy weapons can split a creatu
 After playing the metal build, AMIRREZA asked for more monsters in every wave, more distinct species, and higher levels of the same creature wearing real fitted armor. Body parts and blood must stay on the ground for the entire run. Rebalance upgraded guns that trivialize the swarm while retaining their impact and widening tracers.
 
 After the swarm build, AMIRREZA chose a small pool of light around the operator, a flashlight following the aim, and brief lightning reveals. Add more enemies per wave and new species. Make an airstrike along the aim line and an emergency radial shockwave available every few minutes. See [Blackout](Blackout.md) for the plan and acceptance checks.
+
+AMIRREZA approved the first Blackout version at e9ff3b2 and asked for a street that feels endless in the dark. Expand the city before filming the trailer. Preserve the approved combat, atmosphere and controls. See [the city and trailer plan](Endless.md).
