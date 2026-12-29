@@ -39,3 +39,34 @@ In 0.4.2 normal fog is fully opaque at 14 metres. New arrivals start at least 4.
 ## Capture
 
 Check the production game, the offline file and the Mac bundle. AMIRREZA chose two cuts, a widescreen trailer and a short vertical teaser. Use actual Three.js scenes and combat, including travel through several streets, new monsters, the gunship, shockwave and a lightning reveal. Use the original Carnage score and effects. Finish on the title. Verify the exported picture and sound.
+
+## The two cuts
+
+The 48-second trailer opens with an original radio call. The same operator passes the same burning sedan outside Relay House, with fresh remains on the second pass. Lightning reveals the pack. The 19.2-second portrait cut opens on the shockwave and reframes the gunship pass along the long axis of the screen.
+
+The isometric fights use the WebAssembly simulation, the actual weapons, the normal HUD when shown, and scripted controls. The first pistol encounter starts on All out. Later shots use the review build to stage different waves, loadouts, intersections and weather timing. The operator, creature and street inserts use the same rendered assets with custom cameras, focus and lighting. Some impacts play in slow motion. These camera moves are exclusive to the reels. The playable game stays fixed-isometric.
+
+The soundtrack combines the original Turbine Yard score and in-game sound effects. Sound generated the fictional operator’s voice for this trailer. The edited line is in `Art/Trailer/dispatch.wav`. The captions in `Art/Trailer/dispatch.srt` are optional on the widescreen cut. Asset credits are embedded in both MP4 files and included in the game.
+
+### Recreate the films on a Retina Mac
+
+After installing the game dependencies, install FFmpeg with libx264 if needed. From the repository root, run these commands with at least 3 GB of temporary space for the five frame sequences and encoded files. The review app records its own WebKit surface and exits between reels. Give the app a display with a 2× backing scale. Keep all five captures from the same build.
+
+```sh
+set -e
+npm run mac -- review
+for reel in wideStory wideStreet wideRush wideEnd tallCut
+do
+  python3 Tools/guard.py dist/qa/Carnage.app/Contents/MacOS/Carnage "$reel" "dist/negatives/$reel"
+done
+for cut in wide tall
+do
+  python3 Tools/guard.py node Tools/trailer.mjs "$cut" picture
+  python3 Tools/guard.py node Tools/trailer.mjs "$cut" mix
+  python3 Tools/guard.py node Tools/trailer.mjs "$cut" export
+done
+```
+
+Each frame advances the recording clock by exactly 1,600 stereo samples at 48 kHz. A slow GPU can extend the capture time without changing the action. The video encoder checks the numbered frames before encoding. The two cuts export to `dist/Carnage-Trailer.mp4` and `dist/Carnage-Teaser.mp4`. Rerun just `mix` and `export` to change the sound over an existing picture.
+
+The first delivery passed a complete audio and video decode. The wide file has 1,440 frames at 1920 × 1080 and the portrait file has 576 frames at 1080 × 1920. Both run at 30 fps. The English captions survived an extraction and text comparison. The finished mixes measured −16.0 and −15.2 LUFS with true peaks below −1.7 dBFS.

@@ -75,3 +75,4 @@ For native testing use `npm run mac -- review`, then `python3 Tools/guard.py dis
 | `persistence` | 1,040 kills followed by a fresh deployment |
 | `stress` | Timed 240-creature encounter with 320 existing kills. Keep the window visible. |
 | `clip dist/reel` | 16-second combat replay and the game's own stereo mix |
+| `wideStory`, `wideStreet`, `wideRush`, `wideEnd`, `tallCut` | [Record and export both trailers](Docs/Endless.md#recreate-the-films-on-a-retina-mac) |

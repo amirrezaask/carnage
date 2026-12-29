@@ -617,7 +617,19 @@ impl Arena {
 
     #[cfg(any(test, feature = "review"))]
     pub fn stage(wave: u32, count: usize, slot: usize) -> Self {
+        Self::stage_at(wave, count, slot, 0)
+    }
+
+    #[cfg(any(test, feature = "review"))]
+    pub(crate) fn stage_at(wave: u32, count: usize, slot: usize, address: u32) -> Self {
         let mut a = Self::new(819);
+        // Zero retains the original benchmark. A one-based address stages
+        // the encounter at another crossing using its real collision map.
+        if (1..=(BLOCKS * BLOCKS) as u32).contains(&address) {
+            let n = address as i32 - 1;
+            a.player = crate::street::CROSSING + v((n % BLOCKS) as f32, (n / BLOCKS) as f32) * SIZE;
+            a.street.follow(a.player);
+        }
         a.run.wave = wave;
         a.run.level = [3; 5];
         a.run.rounds = GUNS.map(|g| g.capacity);
@@ -633,7 +645,7 @@ impl Arena {
             if gap.x.max(gap.y) > 10.25 || (gap.x + gap.y).abs() > 14.5 {
                 continue;
             }
-            let p = HOME + gap;
+            let p = a.player + gap;
             if (a.street.slide(p, 0.76) - p).sq() > 0.0001 {
                 continue;
             }

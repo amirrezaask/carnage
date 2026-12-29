@@ -80,7 +80,7 @@ export async function makeView(canvas,city,rules,progress) {
   const size=()=>{
     w=Math.max(1,canvas.clientWidth);h=Math.max(1,canvas.clientHeight)
     const cap=Math.sqrt((w<850?1400000:2304000)/(w*h))
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,cap))
+    renderer.setPixelRatio((__REVIEW__&&view.film)?2:Math.min(window.devicePixelRatio||1,cap))
     renderer.setSize(w,h,false)
   }
   size()
@@ -121,7 +121,8 @@ export async function makeView(canvas,city,rules,progress) {
     street.update(s,view.lightning,width,height)
     street.stains.flush()
     layer.flush()
-    renderer.render(scene,camera)
+    if(__REVIEW__&&view.film)view.film(scene,camera,s)
+    else renderer.render(scene,camera)
     if(s.phase===SHOP){
       preview.open(slot+FIRST_WEAPON)
       preview.draw(renderer,narrow?w*.13:w*.535,narrow?h*.665:h*.41,narrow?w*.74:w*.395,narrow?h*.19:h*.33,-Math.sin(s.time*.95)*.32)

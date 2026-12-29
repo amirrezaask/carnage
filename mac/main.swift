@@ -61,7 +61,7 @@ final class Game: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         case "compact": NSSize(width: 320, height: 568)
         case "landscape": NSSize(width: 844, height: 390)
         case "desktop": NSSize(width: 1280, height: 720)
-        default: NSSize(width: 960, height: 540)
+        default: checker.mode.hasPrefix("tall") ? NSSize(width: 540, height: 960) : NSSize(width: 960, height: 540)
         }
         rect = NSRect(origin: .zero, size: size)
         #endif

@@ -252,17 +252,17 @@ pub extern "C" fn carnage_action(key: u32, arg: u32) -> bool {
             7 => a.call(Ability::Shockwave),
             #[cfg(feature = "review")]
             101 => {
-                *a = Arena::stage(4, 44, 2);
+                *a = Arena::stage_at(4, 44, 2, arg);
                 true
             }
             #[cfg(feature = "review")]
             102 => {
-                *a = Arena::stage(25, 240, 3);
+                *a = Arena::stage_at(25, 240, 3, arg);
                 true
             }
             #[cfg(feature = "review")]
             105 => {
-                *a = Arena::stage(14, 86, 2);
+                *a = Arena::stage_at(14, 86, 2, arg);
                 a.run.level = [4, 4, 5, 5, 4];
                 true
             }
@@ -270,6 +270,13 @@ pub extern "C" fn carnage_action(key: u32, arg: u32) -> bool {
             106 => {
                 *a = Arena::new(arg);
                 a.run.remaining = 0;
+                true
+            }
+            #[cfg(feature = "review")]
+            107 if arg <= 480 => {
+                for _ in 0..arg {
+                    a.weather.advance(DT);
+                }
                 true
             }
             #[cfg(feature = "review")]

@@ -3,6 +3,7 @@
 import {ACTOR_SIZE,COMBAT,DEPLOY,EQUIP,AIRSTRIKE,SHOCKWAVE,AUDIO,CAST,SPECIES} from './runtime.js'
 import {rand} from './art.js'
 import {trackBlock} from './atlas.js'
+import {capture} from './film/capture.js'
 
 export function playFrame(s,rangeSquared=150){
   let nearest=Infinity,nx=0,ny=0
@@ -151,6 +152,7 @@ async function checkNative(ctx,trial,send){
     await send({log:name+'   '+view.cast.visibleCount+' active on screen, '+view.cast.gore.visible+' recent, '+view.cast.gore.layer.total+' settled, '+view.cast.street.stains.count+' floor marks'})
   }
   await send({log:'Ready '+canvas.width+' × '+canvas.height+' / '+trial+' in '+Math.round(performance.now())+'ms'})
+  if(/^(wide|tall)/.test(trial))return capture(ctx,trial,send,{encodeWave,playFrame})
   if(['phone','compact','landscape','desktop','settings'].includes(trial)){
     if(trial!=='desktop'&&trial!=='settings'){
       // Exercise the same coarse-pointer rules inside the native test window.
