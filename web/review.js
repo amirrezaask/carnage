@@ -1,6 +1,6 @@
 // Imported only by the review build. Use real inputs and progression for
 // the armory replay, so this also exercises the Rust/JS event boundary.
-import {ACTOR_SIZE,COMBAT,DEPLOY,EQUIP} from './runtime.js'
+import {ACTOR_SIZE,COMBAT,DEPLOY,EQUIP,AUDIO} from './runtime.js'
 import {rand} from './art.js'
 
 export function playFrame(s){
@@ -20,6 +20,23 @@ export function clearWave({state:s,tick},onFrame){
 }
 
 const silent={play(){},shot(){}}
+
+// Scripted movement, aiming and trigger pulls for the same combat and sound
+// code used by the local game. No changes to damage, health or fire rate.
+export function demonstration(sim,i){
+  const s=sim.state
+  const gun=i<60?4:i<135?2:i<212?1:i<334?3:i<402?4:2
+  if(gun!==s.slot)sim.action(EQUIP,gun)
+  let dx=0,dy=0
+  const t=i/30
+  if(i>5){
+    const theta=Math.PI/2+.54*t
+    dx=Math.cos(theta)
+    dy=Math.sin(theta)
+  }
+  const [,,ax,ay,shoot]=playFrame(s)
+  return [dx,dy,ax,ay,shoot]
+}
 export function battle({sim,view,step},gun,frames){
   sim.action(101)
   sim.action(EQUIP,gun)
@@ -72,6 +89,7 @@ async function checkNative(ctx,trial,send){
     await send({log:name+'   '+view.cast.visibleCount+' active on screen, '+view.cast.gore.visible+' nearby bodies, '+view.cast.yard.stains.count+' floor marks'})
   }
   await send({log:'Ready '+canvas.width+' × '+canvas.height+' / '+trial})
+  if(trial==='clip'||trial==='mix')return record(ctx,send,trial==='clip')
   if(trial==='perf'||trial==='stress')return benchmark(ctx,send,trial==='stress')
   step(1/30)
   await shot('yard')
@@ -140,4 +158,57 @@ async function benchmark({sim,view,step},send,remains){
     slowFrames:slow.length,examples:slow.slice(0,8),meanSubmit:mean('cpu'),
     p95:stats.map(s=>s.dt).sort((a,b)=>a-b)[Math.floor(stats.length*.95)],meanVisible:mean('n'),
     minVisible:Math.min(...stats.map(s=>s.n)),meanTriangles:mean('triangles'),meanCalls:mean('calls')})})
+}
+
+// Record the game's own mix in Web Audio without accessing system sound.
+function encodeWave(buffer){
+  const n=buffer.length
+  const data=new Uint8Array(44+n*4),v=new DataView(data.buffer)
+  const str=(i,s)=>data.set(new TextEncoder().encode(s),i)
+  const u32=(i,x)=>v.setUint32(i,x,true)
+  const u16=(i,x)=>v.setUint16(i,x,true)
+  str(0,'RIFF');u32(4,36+n*4);str(8,'WAVEfmt ')
+  u32(16,16);u16(20,1);u16(22,2);u32(24,buffer.sampleRate);u32(28,buffer.sampleRate*4)
+  u16(32,4);u16(34,16);str(36,'data');u32(40,n*4)
+  for(let ch=0;ch<2;ch++){
+    const pcm=buffer.getChannelData(ch)
+    for(let i=0;i<n;i++)v.setInt16(44+4*i+2*ch,Math.round(32767*Math.max(-1,Math.min(1,pcm[i]))),true)
+  }
+  let wav=''
+  for(let i=0;i<data.length;i+=24576)wav+=btoa(String.fromCharCode(...data.subarray(i,i+24576)))
+  return wav
+}
+
+async function record({view,sim,audio,step},send,video){
+  const frames=480,fps=30,rate=48000
+  const ctx=new OfflineAudioContext(2,rate*frames/fps,rate)
+  let clock=0
+  Object.defineProperty(audio,'now',{get:()=>clock})
+  audio.music=audio.effects=true
+  await audio.connect(ctx)
+  if(Object.keys(audio.cache).length!==AUDIO.length)throw Error('Missing audio in recorded playback')
+  await send({log:'Decoded '+AUDIO.length+' cues, metal loop '+audio.cache.metal.duration.toFixed(3)+'s'})
+  sim.action(105)
+  const s=sim.tick()
+  view.zoom=view.target=21.5
+  step(0)
+  Math.random=rand(418)
+  for(let i=0;i<frames;i++){
+    clock=i/fps
+    const input=demonstration(sim,i)
+    if(video){
+      step(1/fps,input)
+      await frame()
+      await send({shot:'frame'+String(i).padStart(4,'0'),format:'jpg'})
+    }else{
+      sim.tick(1/fps,...input)
+      audio.mix(s)
+      view.cast.read(s,audio)
+    }
+    if(i%90===0)await send({log:'Frame '+i+' / '+s.kills+' kills / '+s.hp+' HP'})
+    if(s.phase!==COMBAT)throw Error('Recording left combat')
+  }
+  const track=await ctx.startRendering()
+  await send({track:encodeWave(track)})
+  await send({log:frames+' frames / '+s.kills+' kills / '+s.hp+' HP'})
 }

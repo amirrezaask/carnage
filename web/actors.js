@@ -74,10 +74,10 @@ export class Cast {
         }
       }else if(what===1||what===2){
         this.gore.impact(x,y,t,yaw,gun,kind,what===1,false,state.guns[gun].level)
-        if(!hit){audio.play('hit',what===1?1.39:.72,what===1?.94:1.13);hit=true}
-      }else if(what===3){this.hot.push({x,y,t});audio.play('thump',1.31,.78);this.kick=1.2}
+        if(!hit){audio.play('hit',what===1?1.08:.64,what===1?.94:1.13);hit=true}
+      }else if(what===3){this.hot.push({x,y,t});audio.play('thump',1.1,.78);this.kick=1.2}
       else if(what===4)this.gore.impact(x,y,t,0,0,2,false,true)
-      else if(what===5)audio.play('snarl',.62)
+      else if(what===5)audio.play('snarl',.48)
     }
   }
   update(s,dt,audio,width,height){

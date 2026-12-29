@@ -34,6 +34,14 @@ final class Review: NSObject, WKScriptMessageHandlerWithReply {
             print(end)
             exit(end == "ok" ? 0 : 1)
         }
+        if let encoded = item["track"], encoded.count < 8_000_000,
+           let wave = Data(base64Encoded: encoded), wave.starts(with: "RIFF".utf8) {
+            do {
+                try wave.write(to: output.appendingPathComponent("mix.wav"))
+                replyHandler(true, nil)
+            } catch { replyHandler(nil, error.localizedDescription) }
+            return
+        }
         guard let name = item["shot"], name.range(of: #"^[a-zA-Z0-9_-]+$"#, options: .regularExpression) != nil
         else { replyHandler(nil, "Unknown request"); return }
         let jpeg = item["format"] == "jpg"

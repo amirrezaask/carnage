@@ -2,7 +2,7 @@ import {binary} from './art.js'
 import {AUDIO,COMBAT,TITLE,SHOP} from './runtime.js'
 
 const shots=['pistol','scatter','rifle','rotary','launch']
-const levels=[.68,.78,.49,.32,.78]
+const levels=[.62,.66,.33,.2,.74]
 
 export class Sound {
   constructor(){
@@ -24,8 +24,15 @@ export class Sound {
       if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{})
       return
     }
-    const ctx=this.ctx=new AudioContext({latencyHint:'interactive'})
+    const ctx=new AudioContext({latencyHint:'interactive'})
     ctx.resume().catch(()=>{})
+    this.connect(ctx)
+  }
+
+  get now(){return this.ctx.currentTime}
+
+  connect(ctx){
+    this.ctx=ctx
     this.fx=ctx.createGain()
     this.score=ctx.createGain()
     this.duck=ctx.createGain()
@@ -35,24 +42,31 @@ export class Sound {
     bus.ratio.value=5
     bus.attack.value=.002
     bus.release.value=.14
-    bus.connect(ctx.destination)
+    const master=ctx.createGain()
+    master.gain.value=.52
+    bus.connect(master).connect(ctx.destination)
     this.fx.connect(bus)
     this.score.connect(this.duck).connect(bus)
+    this.barrel=ctx.createBiquadFilter()
+    this.barrel.type='lowpass'
+    this.barrel.frequency.value=5900
+    this.barrel.Q.value=-2
+    this.barrel.connect(this.fx)
     this.apply()
-    for(const file of AUDIO){
+    return Promise.all(AUDIO.map(file=>{
       const name=file.split('.')[0]
-      binary('audio/'+file).then(b=>ctx.decodeAudioData(b)).then(buffer=>{
+      return binary('audio/'+file).then(b=>ctx.decodeAudioData(b)).then(buffer=>{
         this.cache[name]=buffer
         if(name==='pulse'||name==='metal')this.scoreMix()
         if(name==='storm')this.storm=this.play(name,.7,1,true)
       }).catch(e=>console.warn('Missing audio',name,e))
-    }
+    }))
   }
 
   apply(){
     if(!this.ctx)return
-    this.fx.gain.setTargetAtTime(this.effects?1:0,this.ctx.currentTime,.025)
-    this.score.gain.setTargetAtTime(this.music?1:0,this.ctx.currentTime,.05)
+    this.fx.gain.setTargetAtTime(this.effects?1:0,this.now,.025)
+    this.score.gain.setTargetAtTime(this.music?1:0,this.now,.05)
   }
 
   play(name,gain=1,rate=1,loop=false){
@@ -62,25 +76,28 @@ export class Sound {
     src.loop=loop
     src.playbackRate.value=rate*(loop?1:.95+Math.random()*.1)
     g.gain.value=gain
-    src.connect(g).connect(name==='pulse'||name==='metal'?this.score:this.fx)
-    src.start()
+    const weapon=name==='rotary'||name==='rifle'||name==='spin'
+    const destination=name==='pulse'||name==='metal'?this.score:weapon?this.barrel:this.fx
+    src.connect(g).connect(destination)
+    if(name==='rotary')g.gain.setTargetAtTime(.001,this.now+.033,.037)
+    src.start(this.now)
     return {gain:g.gain,src}
   }
 
   scoreMix(){
     if(!this.ctx)return
-    const now=this.ctx.currentTime
+    const now=this.now
     const live=this.phase===COMBAT
     if(live&&!this.metal)this.metal=this.play('metal',0,1,true)
     if(!live&&!this.pulse)this.pulse=this.play('pulse',0,1,true)
-    this.metal?.gain.setTargetAtTime(live?(this.paused?.1:.46):0,now,live?.068:.22)
-    this.pulse?.gain.setTargetAtTime(live?0:this.phase===SHOP?.24:.29,now,.22)
+    this.metal?.gain.setTargetAtTime(live?(this.paused?.16:.95):0,now,live?.068:.22)
+    this.pulse?.gain.setTargetAtTime(live?0:this.phase===SHOP?.33:.38,now,.22)
     if(this.paused||!live)this.windDown(false)
   }
 
   windDown(audible){
     if(!this.motor)return
-    const now=this.ctx.currentTime
+    const now=this.now
     this.motor.gain.setTargetAtTime(0,now,.032)
     this.motor.src.stop(now+.16)
     this.motor=null
@@ -89,19 +106,19 @@ export class Sound {
 
   shot(slot,level){
     if(!this.ctx)return
-    const now=this.ctx.currentTime
+    const now=this.now
     const extra=level-1
     this.play(shots[slot],levels[slot]*(1+.045*extra),1-.025*extra)
     if(this.music&&this.effects){
       const g=this.duck.gain
       g.cancelScheduledValues(now)
-      g.setTargetAtTime(slot===1||slot===4?.57:.76,now,.009)
+      g.setTargetAtTime(slot===1||slot===4?.69:.92,now,.009)
       g.setTargetAtTime(1,now+.062,.16)
     }
     if(slot===3){
       this.lastShot=now
       if(!this.motor){
-        this.motor=this.play('spin',.49,1+extra*.033,true)
+        this.motor=this.play('spin',.52,1+extra*.033,true)
         this.spinAt=now
       }
     }
@@ -120,9 +137,9 @@ export class Sound {
     if(!this.ctx)return
     if(this.storm&&Math.abs(this.lastRain-s.rain)>.01){
       this.lastRain=s.rain
-      this.storm.gain.setTargetAtTime(.22+s.rain*2.35,this.ctx.currentTime,.35)
+      this.storm.gain.setTargetAtTime(.22+s.rain*2.35,this.now,.35)
     }
-    if(this.motor&&(s.slot!==3||s.reload>0||this.ctx.currentTime-this.lastShot>.11))this.windDown(true)
+    if(this.motor&&(s.slot!==3||s.reload>0||this.now-this.lastShot>.11))this.windDown(true)
     if(s.reload>0&&!this.reloading)this.play('lock',.46,.86)
     this.reloading=s.reload>0
   }

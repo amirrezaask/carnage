@@ -295,7 +295,7 @@ async function boot(){
   setScreen('title')
   if(__REVIEW__) {
     const {review}=await import('./review.js')
-    if(review({sim,view,step,inspect,deploy,select,returnHome,pause,canvas}))return
+    if(review({sim,view,step,inspect,deploy,select,returnHome,pause,canvas,audio}))return
   }
   requestAnimationFrame(loop)
 }
