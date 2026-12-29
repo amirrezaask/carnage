@@ -6,6 +6,8 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/Canvas.h"
+#include "CanvasItem.h"
+#include "Styling/CoreStyle.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWave.h"
@@ -118,6 +120,8 @@ void AStormMode::BeginPlay()
     Camera->SetProjectionMode(ECameraProjectionMode::Orthographic);
     Camera->SetOrthoWidth(Zoom);
     Camera->bConstrainAspectRatio = false;
+    Camera->bOverrideAspectRatioAxisConstraint = true;
+    Camera->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
     auto *PC = World->GetFirstPlayerController();
     if (PC)
     {
@@ -147,7 +151,12 @@ void AStormMode::BuildYard()
     auto *Key = Moon->GetLightComponent();
     Key->SetMobility(EComponentMobility::Movable);
     Key->SetLightColor(FLinearColor(.46f, .68f, 1));
-    Key->SetIntensity(2.4f);
+    Key->SetIntensity(3.2f);
+    auto *Bounce = World->SpawnActor<ADirectionalLight>(FVector(0, 0, 1750), FRotator(-27, 24, 0));
+    Bounce->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+    Bounce->GetLightComponent()->SetCastShadows(false);
+    Bounce->GetLightComponent()->SetLightColor(FLinearColor(.67f, .8f, 1));
+    Bounce->GetLightComponent()->SetIntensity(1.05f);
     Mist = World->SpawnActor<AExponentialHeightFog>();
     Mist->GetComponent()->SetMobility(EComponentMobility::Movable);
     Mist->GetComponent()->SetFogInscatteringColor(FLinearColor(.027f, .045f, .062f));
@@ -206,12 +215,12 @@ void AStormMode::BuildYard()
             Place(Deck, {400. * X + 200, 400. * Y + 200, 0}, 90 * ((X * 13 + Y * 7) % 4));
     for (int X = -2; X <= 2; ++X)
         for (int Y = -8; Y < 8; ++Y)
-            Place(Drain, {1200. * X + 50, 400. * Y + 200, 0});
+            Place(Drain, {400. * Y + 200, 1200. * X + 50, 0}, 90);
     for (int X = -1; X <= 1; ++X)
         for (int Y = -1; Y <= 1; ++Y)
         {
-            Place(Zone, {X * 1800. + 285, Y * 1800. - 375, 1});
-            Lamp(World, {X * 1800., Y * 1800., 595}, {.49f, .69f, 1}, 3800, 1560);
+            Place(Zone, {X * 1800. - 387, Y * 1800. + 317, 1}, 90, .84f);
+            Lamp(World, {X * 1800., Y * 1800., 595}, {.49f, .69f, 1}, 11400, 1580);
         }
     for (int Side = 0; Side < 4; ++Side)
     {
@@ -221,7 +230,7 @@ void AStormMode::BuildYard()
             double Y = 600. * I + 300;
             Place(Turbine, R.RotateVector({3130, Y, 0}), R.Yaw);
             Place(Pipe, R.RotateVector({3050, Y - 300, 415}), R.Yaw + 90, 7.f, -90);
-            Lamp(World, R.RotateVector({2970, Y - 275, 256}), {1, .32f, .065f}, 6900, 955);
+            Lamp(World, R.RotateVector({2970, Y - 275, 256}), {1, .32f, .065f}, 16900, 980);
             if (I % 2 == 0)
             {
                 Place(DepotCrate, R.RotateVector({2990, Y, 0}), R.Yaw, 1.43f);
@@ -352,7 +361,7 @@ void AStormMode::Tick(float Seconds)
         {
             Field.weather.tick(Seconds);
             Mist->GetComponent()->SetFogDensity(Field.weather.fog);
-            Moon->GetLightComponent()->SetIntensity(2.f + (bLightning ? Field.weather.flash * 18 : 0));
+            Moon->GetLightComponent()->SetIntensity(3.2f + (bLightning ? Field.weather.flash * 18 : 0));
             for (auto &E : Field.foes)
                 E.stride = FMath::Fmod(E.stride + Seconds * .28f, 1.f);
             DrawWorld();
@@ -421,7 +430,7 @@ void AStormMode::Tick(float Seconds)
     if (RainLoop)
         RainLoop->SetVolumeMultiplier(.025f + .55f * Field.weather.rain);
     View->SetActorLocation(At(Field.player, 80) - Angle.Vector() * 4600);
-    Moon->GetLightComponent()->SetIntensity(2.6f - Field.weather.rain +
+    Moon->GetLightComponent()->SetIntensity(3.95f - Field.weather.rain +
                                             (bLightning ? Field.weather.flash * 18 : 0));
     Mist->GetComponent()->SetFogDensity(Field.weather.fog);
     Gunlight->SetActorLocation(At(Field.player + Field.aim * 100, 118));
@@ -465,9 +474,11 @@ void AStormMode::DrawWorld()
     }
     if (Field.run.phase == Night::Phase::Shop)
     {
-        auto Location = Player - Angle.Vector() * 1650 + Angle.RotateVector({0, 0, Zoom * .12});
-        Piece(Sidearm + Highlight, Location, FVector(Zoom * (Highlight == 0 ? 1.15 : .22)),
-              FRotator(0, Clock * 41, 0));
+        auto Location = Player - Angle.Vector() * 1650 + Angle.RotateVector({0, 0, Zoom * .213});
+        Piece(Sidearm + Highlight, Location, FVector(Zoom * (Highlight == 0 ? 1.1 : .26)),
+              FRotator(0, 135 + FMath::Sin(Clock * .66f) * 28, -35));
+        Gunlight->SetActorLocation(Location + FVector(-120, -170, 260));
+        Gunlight->GetLightComponent()->SetIntensity(26000);
     }
     for (const auto &B : Field.acid)
         Piece(Bile, At(B.pos, 66), {32, 32, 32});
@@ -509,10 +520,10 @@ void AStormMode::Inspect(APlayerController *PC, float Seconds)
     View->SetActorLocationAndRotation(Focus - Orbit.Vector() * 2800, Orbit);
     View->GetCameraComponent()->SetOrthoWidth(Width);
     Mist->GetComponent()->SetFogDensity(.011f);
-    Moon->GetLightComponent()->SetIntensity(2.2f);
+    Moon->GetLightComponent()->SetIntensity(3.f);
     Gunlight->SetActorLocation(Subject + FVector(-50, -218, 172));
     Gunlight->GetLightComponent()->SetLightColor(FLinearColor(1, .87f, .75f));
-    Gunlight->GetLightComponent()->SetIntensity(2650);
+    Gunlight->GetLightComponent()->SetIntensity(12800);
     for (auto &List : Poses)
         List.Reset();
     Poses[Id].Emplace(Rotation, Origin, FVector(Scale));
@@ -623,7 +634,12 @@ void AStormHUD::DrawHUD()
     const FLinearColor White(.92f, .94f, .95f), Amber(1, .53f, .12f), Red(.9f, .06f, .04f);
     const FLinearColor Ink(.003f, .006f, .009f, .88f);
     auto TextAt = [&](FString Label, float X, float Y, float Scale, FLinearColor Color) {
-        DrawText(Label, Color, X, Y, GEngine->GetLargeFont(), Scale * S);
+        const auto Font = FCoreStyle::GetDefaultFontStyle(Scale > .8f ? TEXT("Bold") : TEXT("Regular"),
+                                                         FMath::Max(8.f, 15.f * Scale * S));
+        FCanvasTextItem Item(FVector2D(FMath::RoundToFloat(X), FMath::RoundToFloat(Y)),
+                             FText::FromString(Label), Font, Color);
+        Item.EnableShadow(FLinearColor(0, 0, 0, .56f), FVector2D(1, 1));
+        Canvas->DrawItem(Item);
     };
     if (Mode->InspectIndex >= 0)
     {
@@ -646,13 +662,20 @@ void AStormHUD::DrawHUD()
         TextAt(TEXT("A / D    Rotate       Wheel    Zoom"), X, 27 * S, .76f, White);
         return;
     }
-    for (int I = 0; I < int(660 * F.weather.rain); ++I)
+    FRandomStream Rain(2176);
+    for (int I = 0; I < int(880 * F.weather.rain); ++I)
     {
-        float Speed = .95f + .09f * (I % 7);
-        float Y = FMath::Frac(Time * Speed + I * .61803f) * H;
-        float X = FMath::Frac(I * .754877666f + Time * .053f + Y / H * (.04f + F.weather.wind * .1f)) * W;
-        DrawLine(X, Y, X + (.8f + F.weather.wind * 3) * S, Y + (9 + I % 11) * S,
-                 {.57f, .74f, .85f, .1f + (Mode->bLightning ? F.weather.flash * .35f : 0.f)}, S);
+        const float Layer = Rain.FRand();
+        const float Fall = Time * (.65f + .64f * Layer);
+        const float Y = FMath::Frac(Rain.FRand() + Fall) * H;
+        const float X = FMath::Frac(Rain.FRand() + Time * .066f +
+                                   Y / H * (.035f + F.weather.wind * .13f) + .1f) * W;
+        const float Alpha = .035f + Layer * Layer * .14f + (Mode->bLightning ? F.weather.flash * .12f : 0);
+        FCanvasTileItem Drop(FVector2D(X, Y), FVector2D(S * (.4 + .55 * Layer), S * (5 + 13 * Layer)),
+                             FLinearColor(.51f, .65f, .78f, Alpha));
+        Drop.BlendMode = SE_BLEND_Translucent;
+        Drop.Rotation = FRotator(0, -9 - F.weather.wind * 12, 0);
+        Canvas->DrawItem(Drop);
     }
     if (Mode->bReadyScreen || Mode->bSuspended)
     {
