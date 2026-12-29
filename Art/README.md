@@ -15,6 +15,8 @@ The [Asphalt 02](https://polyhaven.com/a/asphalt_02) maps are from Poly Haven un
 
 ## Industrial kit
 
+The street reuses the concrete and grated drains. The rest of the industrial kit is available in the original yard study with `bash Tools/model.sh preview`. Normal builds omit those props.
+
 Blender 4.5 imports the following [CC0 assets](https://polyhaven.com/license) from Poly Haven at 1K and packs meshes, textures and tangents into GLB files. Run Blender in background with --factory-startup -P Tools/props.py to refresh them. Source checksums are verified on import.
 
 - [Flood Lights](https://polyhaven.com/a/flood_lights)

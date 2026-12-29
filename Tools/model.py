@@ -1,6 +1,7 @@
 """Model game pieces in metres. Blender 4.5, +X forward, Z up."""
 import bpy
 import math
+import sys
 from mathutils import Vector
 from pathlib import Path
 from math import sin, cos, pi
@@ -103,10 +104,6 @@ def prop(source,token,name):
         transform.translation-=base
         o.matrix_world=transform
     save(name)
-prop('flood_lights','floor_double_a','WorkLight')
-prop('old_military_crate','_a','DepotCrate')
-prop('modular_industrial_pipes_01','pipe01','Pipe')
-
 def slab():
     m=color('Deck',(.13,.14,.15))
     nt=m.node_tree
@@ -206,7 +203,6 @@ def turbine():
         pipe((-1.37,y,.26),(-1.37,y,1.182),.032,'Warning',10)
     for z in [.69,1.18]:pipe((-1.37,-3,z),(-1.37,3,z),.032,'Warning',10)
     save('Turbine')
-turbine()
 def drain():
     box((0,0,.007),(.52,4,.013),'Black',0)
     for s in [-1,1]:
@@ -234,4 +230,11 @@ def markings():
     t.data.offset=.029
     bpy.ops.object.convert(target='MESH')
     save('Zone')
-markings()
+
+# The original yard remains available for the Blender look-development study.
+if sys.argv[-1]=='preview':
+    prop('flood_lights','floor_double_a','WorkLight')
+    prop('old_military_crate','_a','DepotCrate')
+    prop('modular_industrial_pipes_01','pipe01','Pipe')
+    turbine()
+    markings()
