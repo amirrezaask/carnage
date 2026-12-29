@@ -8,6 +8,7 @@ scene=bpy.context.scene
 root=Path(__file__).resolve().parents[1]
 parts={}
 for path in sorted((root/'Intermediate'/'Exchange').glob('*.glb')):
+    if path.stem.endswith('Motion'): continue
     bpy.ops.import_scene.gltf(filepath=str(path))
     objects=[o for o in bpy.context.selected_objects if o.type=='MESH']
     assert len(objects)==1
@@ -50,6 +51,7 @@ for i in range(-3,3):
             light((9.51,k,.95) if not side else (k,9.51,.95),(1,.46,.17),156,.25)
 place('Zone',(3.17,-3.87,.007),0,0,.84)
 place('Operator',(0,0,.012),-1.024)
+group(0,0,-1.024)('Carbine',(.365,-.065,1.455))
 used=[]
 for i in range(120):
     a=random.random()*math.tau

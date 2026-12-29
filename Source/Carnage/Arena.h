@@ -53,6 +53,7 @@ struct Mutant
     Kind kind;
     float hp, attack = 0, leap = 0;
     Point direction{};
+    float stride = 0;
     float radius() const
     {
         return kind == Kind::Brute ? 76 : 43;
@@ -107,6 +108,7 @@ struct Arena
         else if (roll >= 28 && roll < 43 && run.wave >= 4)
             type = Kind::Leaper;
         foes.push_back({p, type, (type == Kind::Brute ? 245.f : 56.f) + 3 * run.wave});
+        foes.back().stride = (rng() % 101) / 101.f;
         run.spawned();
     }
     void fire()
@@ -179,6 +181,7 @@ struct Arena
             fire();
         for (auto &e : foes)
         {
+            const Point previous = e.pos;
             Point gap = player - e.pos;
             float distance = gap.length();
             e.attack -= dt;
@@ -202,6 +205,8 @@ struct Arena
             }
             else if (distance > (ranged ? 850.f : e.radius()))
                 e.pos = e.pos + gap.unit() * (dt * (e.kind == Kind::Brute ? 165 : 305));
+            const float length = e.kind == Kind::Brute ? 215.f : 175.f;
+            e.stride = std::fmod(e.stride + (e.pos - previous).length() / length, 1.f);
             if (distance < e.radius() + 36)
                 run.hit(e.kind == Kind::Brute ? 28 : 11);
         }

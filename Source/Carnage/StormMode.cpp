@@ -44,7 +44,8 @@ enum EPart
     Bile,
     Blood,
     Brass,
-    PartCount
+    StrideStart,
+    PartCount = StrideStart + 5 * 12
 };
 constexpr const TCHAR *Names[] = {
     TEXT("Deck"),    TEXT("Turbine"),  TEXT("Drain"),   TEXT("Zone"),   TEXT("WorkLight"), TEXT("DepotCrate"),
@@ -82,6 +83,8 @@ void AStormMode::ResetRun()
     Field.player = {1800, 1800};
     Field.aim = {.95f, -.3f};
     Highlight = 1;
+    bWalking = false;
+    FootCycle = 0;
 }
 void AStormMode::BeginPlay()
 {
@@ -144,7 +147,17 @@ void AStormMode::BuildYard()
         M->SetMobility(EComponentMobility::Movable);
         M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         M->SetCanEverAffectNavigation(false);
-        if (I < Muscle)
+        if (I >= StrideStart)
+        {
+            const int Species = Soldier + (I - StrideStart) / 12;
+            const int Frame = (I - StrideStart) % 12;
+            const FString Path =
+                FString::Printf(TEXT("/Game/Carnage/Models/%sMotion/SM_%s_Stride%02d.SM_%s_Stride%02d"),
+                                Names[Species], Names[Species], Frame, Names[Species], Frame);
+            auto *Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
+            M->SetStaticMesh(Mesh ? Mesh : Meshes[Species]->GetStaticMesh());
+        }
+        else if (I < Muscle)
         {
             const FString Path =
                 FString::Printf(TEXT("/Game/Carnage/Models/%s/SM_%s.SM_%s"), Names[I], Names[I], Names[I]);
@@ -155,7 +168,7 @@ void AStormMode::BuildYard()
             M->SetStaticMesh(I == Brass ? Box : Ball);
         M->SetCastShadow(I != Blood && I != Brass && I != Zone && I != Drain);
         M->RegisterComponent();
-        if (I >= Muscle)
+        if (I >= Muscle && I < StrideStart)
         {
             auto *Mat = M->CreateDynamicMaterialInstance(0);
             if (Mat)
@@ -245,6 +258,7 @@ void AStormMode::Tick(float Seconds)
             Music->SetPaused(!MusicOn);
     }
     const int PreviousKills = Run.kills, PreviousHp = Run.hp, PreviousRounds = Run.rounds[Run.selected];
+    const auto BeforeMove = Field.player;
     float Left = FMath::Min(Seconds, .15f);
     while (Left > 0)
     {
@@ -252,6 +266,10 @@ void AStormMode::Tick(float Seconds)
         Field.advance(Dt, Move.turn(PI * .25f), Facing, Held(EKeys::LeftMouseButton));
         Left -= Dt;
     }
+    const float Distance = (Field.player - BeforeMove).length();
+    bWalking = Distance > .01f;
+    if (bWalking)
+        FootCycle = FMath::Fmod(FootCycle + Distance / 253.f, 1.f);
     auto Play = [this](int Index, float Gain, float Pitch) {
         if (Effects[Index])
             UGameplayStatics::PlaySound2D(this, Effects[Index], Gain, Pitch * FMath::FRandRange(.94f, 1.06f));
@@ -287,23 +305,35 @@ void AStormMode::DrawWorld()
     };
     const auto Player = At(Field.player, 0);
     const auto Look = At(Field.aim, 0).Rotation();
-    Piece(Soldier, Player, FVector(100), Look);
+    const int Step = FMath::FloorToInt(FootCycle * 12) % 12;
+    Piece(bWalking ? StrideStart + Step : Soldier, Player, FVector(100), Look);
+    const int Slot = Field.run.selected;
+    const float Grips[] = {23, 42, 37, 44, 37};
+    const double Bounce =
+        bWalking && Meshes[StrideStart + Step]->GetStaticMesh()
+            ? 185. - Meshes[StrideStart + Step]->GetStaticMesh()->GetBoundingBox().GetSize().Z
+            : 0.;
+    const double Kick = Field.traces.empty() ? 0. : 4.;
+    const FVector Offset(Grips[Slot] - Kick, 6., 145. - FMath::Clamp(Bounce, 0., 20.));
+    Piece(Sidearm + Slot, Player + Look.RotateVector(Offset), FVector(100), FRotator(Kick, Look.Yaw, 0));
     for (const auto &E : Field.foes)
     {
         const auto R = At(Field.player - E.pos, 0).Rotation();
         float Height = E.leap > 0 && E.leap < .46f ? 130 * FMath::Sin(PI * E.leap / .46f) : 0;
         const auto Base = At(E.pos, Height);
         const int Id = Runner + static_cast<int>(E.kind);
-        const double Gait = FMath::Sin(Clock * (Id == Brute ? 7 : 13) + E.pos.x * .002f);
-        Piece(Id, Base + FVector(0, 0, FMath::Abs(Gait) * 4), FVector(100),
-              FRotator(Gait * 3, R.Yaw, Gait * 2));
+        const bool Standing =
+            (E.kind == Night::Kind::Spitter && (Field.player - E.pos).length() < 865) || E.leap > .46f;
+        const int Motion = StrideStart + static_cast<int>(E.kind) * 12 + (int(E.stride * 12) % 12);
+        Piece(Standing ? Id : Motion, Base, FVector(100), R);
         if (E.leap > .46f)
             Piece(Brass, Base + At(E.direction * 310, 6), {620, 4, 3}, At(E.direction, 0).Rotation());
     }
     if (Field.run.phase == Night::Phase::Shop)
     {
         auto Location = Player - Angle.Vector() * 1650 + Angle.RotateVector({0, 0, Zoom * .12});
-        Piece(Sidearm + Highlight, Location, FVector(Zoom * .22), FRotator(0, Clock * 41, 0));
+        Piece(Sidearm + Highlight, Location, FVector(Zoom * (Highlight == 0 ? 1.15 : .22)),
+              FRotator(0, Clock * 41, 0));
     }
     for (const auto &B : Field.acid)
         Piece(Bile, At(B.pos, 66), {32, 32, 32});

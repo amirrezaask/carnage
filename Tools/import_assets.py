@@ -26,15 +26,19 @@ for path in sorted((project/'Art'/'Audio').glob('*.wav')):
 # Distinct directories avoid collisions between unrelated artists' materials.
 for path in sorted((project/'Intermediate'/'Exchange').glob('*.glb')):
     folder = '/Game/Carnage/Models/'+path.stem
+    motion = path.stem.endswith('Motion')
+    prefix = path.stem.removesuffix('Motion')
+    targets = [f'{prefix}_Stride{i:02}' for i in range(12)] if motion else [prefix]
+    expected = [folder+'/SM_'+n for n in targets]
+    if all(library.does_asset_exist(p) for p in expected):
+        continue
     meshes = [a for a in ingest(path, folder) if isinstance(a,ue.StaticMesh)]
-    if len(meshes)!=1:
-        raise RuntimeError(f"Expected one static mesh from {path}, got {len(meshes)}")
-    mesh = meshes[0]
-    target = folder+'/SM_'+path.stem
-    if mesh.get_name()!='SM_'+path.stem:
-        if library.does_asset_exist(target):
-            raise RuntimeError(f"Existing asset {target} would be replaced. Reimport the existing asset instead.")
-        if not library.rename_loaded_asset(mesh,target):
-            raise RuntimeError(f"Failed to rename {mesh}")
-    ue.log(f"Imported {target} {mesh.get_bounding_box()}")
+    if len(meshes)!=len(targets):
+        raise RuntimeError(f"Expected {len(targets)} meshes from {path}, got {len(meshes)}")
+    for name,target in zip(targets,expected):
+        mesh = next(m for m in meshes if name in m.get_name()) if motion else meshes[0]
+        if mesh.get_name()!='SM_'+name:
+            if not library.rename_loaded_asset(mesh,target):
+                raise RuntimeError(f"Failed to rename {mesh}")
+        ue.log(f"Imported {target} {mesh.get_bounding_box()}")
     library.save_directory(folder,only_if_is_dirty=True,recursive=True)
