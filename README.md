@@ -1,8 +1,12 @@
 # Carnage · Blackout
 
-![Mercer Street in the rain at the title screen](Docs/MercerStreet.jpg)
-
 A single-player, fixed-isometric survival shooter. On Mercer Street you can see a few metres around your boots, the street in your flashlight beam and whatever the next lightning flash reveals. Twelve kinds of mutant hunt you through 144 ruined city blocks in the rain.
+
+**Watch the trailer** · 48 seconds · Contains graphic gore and lightning flashes
+
+https://github.com/user-attachments/assets/0ec7afb8-28bc-4008-887a-63e24c4a235a
+
+[Download the trailer (MP4, 9.6 MB)](Docs/Carnage-Blackout-Trailer.mp4?raw=true) · [View the title screen](Docs/MercerStreet.jpg)
 
 Rust runs combat and weather in WebAssembly. Three.js draws the street and the Blender cast. The Mac app uses the system WebKit runtime. See the [brief](Docs/Intent.md), [Blackout plan](Docs/Blackout.md), [city loop and trailer](Docs/Endless.md), [difficulty settings](Docs/Difficulty.md), [swarm and weapon balance](Docs/Swarm.md), [model credits](Art/Cast/CREDITS.md) and [environment and audio credits](Art/README.md).
 
