@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Carnage · Mercer Street</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body data-screen="loading">
+<canvas id="world" aria-label="Isometric view of Mercer Street"></canvas>
+<div id="glass"></div>
+<div id="damage"></div>
+<section id="loading" class="screen">
+  <div class="overline"><i></i>BLACKOUT</div>
+  <div class="wordmark">CARNAGE</div>
+  <div class="load-track"><div id="progress"></div></div>
+  <div id="load-text" role="status">Preparing the street</div>
+</section>
+<section id="title" class="screen" hidden>
+  <div class="brand">
+    <div class="overline"><i></i>BLACKOUT <span>/</span> MERCER STREET</div>
+    <h1 class="wordmark">CARNAGE</h1>
+    <div class="title-buttons">
+      <button class="primary" data-do="start"><b class="chev">»</b> Deploy <kbd>Enter</kbd></button>
+      <button class="sub difficulty-button" data-do="difficulty" aria-keyshortcuts="D">Difficulty <b>All out</b> <kbd>D</kbd></button>
+      <button class="sub" data-do="cast">Field guide <kbd>C</kbd></button>
+    </div>
+    <p id="personal"></p>
+  </div>
+  <div class="hints"><span><kbd>WASD</kbd> Move</span><span><b class="mouse"></b> Aim &amp; fire</span><span><kbd>R</kbd> Reload</span><span><kbd>P</kbd> Pause</span><span class="call-hint"><kbd>Q</kbd> Airstrike</span><span class="call-hint"><kbd>E</kbd> Shockwave</span></div>
+</section>
+<section id="difficulty" class="screen" aria-labelledby="diff-title" hidden></section>
+<section id="combat" class="screen" hidden>
+  <div id="wave"><strong id="wave-num"></strong><small id="targets"></small></div>
+  <div class="vital"><div class="health-icon">+</div><div class="track"><div id="bar"></div></div><b id="hp"></b></div>
+  <div id="weapon"><div class="ammo"><span id="gun-label"></span><b id="rounds"></b><span id="reserve"></span></div><div class="track"><div id="ammo-fill"></div></div></div>
+  <div id="support" role="group" aria-label="Support">
+    <button data-do="air" id="air" aria-label="Airstrike" aria-keyshortcuts="Q" title="Airstrike along your aim · Q">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M14 4l2-3 2 3 1 8 11 8v3l-11-3-1 6 4 3v1l-6-1-6 1v-1l4-3-1-6-11 3v-3l11-8z"/></svg>
+      <span><kbd>Q</kbd><b id="air-label">Airstrike</b></span><i></i>
+    </button>
+    <button data-do="shock" id="shock" aria-label="Shockwave" aria-keyshortcuts="E" title="Emergency shockwave · E">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4">
+        <path d="M6 6a14 14 0 0 0 0 20M26 6a14 14 0 0 1 0 20M10 10a8.6 8.6 0 0 0 0 12M22 10a8.6 8.6 0 0 1 0 12"/>
+        <path fill="currentColor" stroke="none" d="M19 5L10 18h5l-2 9 9-13h-5z"/>
+      </svg>
+      <span><kbd>E</kbd><b id="shock-label">Shockwave</b></span><i></i>
+    </button>
+  </div>
+  <div id="webbed" hidden>Webbed</div>
+  <div id="reticle"><i></i></div>
+  <div id="touch">
+    <div id="stick" class="pad"><b></b></div>
+    <div id="trigger" class="pad"><b></b></div>
+    <button data-do="pause" aria-label="Pause">Ⅱ</button>
+    <button data-do="reload">Reload</button><button data-do="change">Switch</button>
+  </div>
+</section>
+<section id="shop" class="screen" hidden>
+  <div class="shop-head"><div class="overline"><i></i><span id="cleared"></span></div><h2>Armory</h2><strong id="cash"></strong></div>
+  <div id="rack"></div>
+  <div id="details"><div class="overline" id="level"></div><h3 id="focusgun"></h3><div id="stats"></div><div id="receipt" role="status"></div>
+    <button class="primary" id="buy" data-do="buy"></button>
+  </div>
+  <button class="sub" id="next" data-do="next">Next wave <kbd>Space</kbd></button>
+</section>
+<section id="guide" class="screen" hidden>
+  <button class="sub back" data-do="back">‹ Return <kbd>C</kbd></button>
+  <div class="profile"><div class="overline"><i></i><span id="serial"></span></div>
+    <h2 id="subject"></h2><p id="desc"></p>
+    <div id="tiers" role="group" aria-label="Enemy level" hidden>
+      <button title="Level 1 · No armor">I  Bare</button>
+      <button title="Level 2 · Break the body plate">II  Plated</button>
+      <button title="Level 3 · Helmet and body plate">III  Elite</button>
+    </div>
+    <p id="credit"></p></div>
+  <div class="model-controls"><span>Drag to rotate</span><span>Scroll to zoom</span></div>
+  <div id="browse"><button data-do="prev" aria-label="Previous model">←</button><div id="pips"></div><button data-do="forward" aria-label="Next model">→</button></div>
+</section>
+<section id="pause" class="screen intermission" hidden>
+  <div class="overline"><i></i>Blackout <span>/</span><span id="mode-label"></span></div><h2>Paused</h2>
+  <div class="support-help">
+    <div><kbd>Q</kbd><strong>Airstrike</strong> Bombs a line along your aim. <span id="air-duration"></span></div>
+    <div><kbd>E</kbd><strong>Shockwave</strong> Repels the swarm and clears webs and shots. <span id="shock-duration"></span></div>
+  </div>
+  <button class="primary" data-do="resume">Resume <kbd>P</kbd></button>
+  <button class="sub" data-do="home">Return to title</button>
+</section>
+<section id="dead" class="screen intermission" hidden>
+  <div class="overline"><i></i>TRANSMISSION LOST</div><h2>Overrun</h2>
+  <p id="score"></p>
+  <button class="primary" data-do="start">Try again <kbd>Enter</kbd></button>
+  <button class="sub difficulty-button" data-do="difficulty" aria-keyshortcuts="D">Difficulty <b>All out</b> <kbd>D</kbd></button>
+  <button class="sub" data-do="home">Return to title</button>
+</section>
+<div id="sound" hidden>
+  <button data-do="music" aria-pressed="true">Music <kbd>M</kbd></button>
+  <button data-do="effects" aria-pressed="true">Sound <kbd>F</kbd></button>
+  <button data-do="light" aria-pressed="true">Lightning <kbd>L</kbd></button>
+</div>
+<script src="game.js"></script>
+</body></html>
