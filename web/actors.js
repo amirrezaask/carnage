@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Batch,pose} from './art.js'
+import {Batch,paint,pose} from './art.js'
 import {Gore} from './gore.js'
 import {Armor} from './armor.js'
 import {PITCH} from './remains.js'
@@ -11,9 +11,30 @@ const white=new T.Color(1,1,1),burn=new T.Color(2.2,.39,.27),enraged=new T.Color
 const plane=new T.PlaneGeometry(1,1), ball=new T.IcosahedronGeometry(1,1)
 const flat=(x,y,h,r,a,b=a)=>pose(x,y,h,r,a,b,1,0,-pi/2)
 const offsets=[.23,.42,.37,.44,.37]
-const armorHeight=[.76,1.85,.64,.87,1.2,.46,.74,2.1]
-const shadowRadius=[1.45,2.2,1.48,1.56,1.59,1.72,1.95,1.85]
+const armorHeight=[.76,1.85,.64,.87,1.2,.46,.74,2.1,.69,.65,.75,1.69]
+const shadowRadius=[1.45,2.2,1.48,1.56,1.59,1.72,1.95,1.85,1.37,1.71,1.35,1.77]
 const solid=(geo,props)=>new T.Mesh(geo,new T.MeshBasicMaterial(props))
+const cold=new T.Color(.58,1.04,1.42),blazing=new T.Color(2.84,.68,.26)
+const hound=SPECIES.indexOf('Hound'),weaver=SPECIES.indexOf('Weaver')
+const husk=SPECIES.indexOf('Husk'),shade=SPECIES.indexOf('Shade')
+function silk(){
+  return paint(256,(ctx,n)=>{
+    ctx.translate(n/2,n/2)
+    ctx.lineWidth=3.3;ctx.strokeStyle='#d2f3ff'
+    ctx.beginPath()
+    for(let i=0;i<9;i++){
+      const a=i*tau/9,b=a+tau/9
+      ctx.moveTo(0,0);ctx.lineTo(128*Math.cos(a),128*Math.sin(a))
+      for(let j=1;j<=4;j++){
+        const r=28*j
+        ctx.moveTo(r*Math.cos(a),r*Math.sin(a))
+        ctx.quadraticCurveTo(r*.68*Math.cos((a+b)/2),r*.68*Math.sin((a+b)/2),r*Math.cos(b),r*Math.sin(b))
+      }
+    }
+    ctx.stroke()
+  })
+}
+
 export class Cast {
   constructor(scene,art,street,layer){
     this.scene=scene;this.art=art;this.street=street
@@ -60,8 +81,13 @@ export class Cast {
     this.ripple=batch(solid(new T.RingGeometry(.976,1,72),{
       color:0xff4423,transparent:true,opacity:.73,depthWrite:false,blending:T.AdditiveBlending
     }),160)
+    const icy={color:0x91e4ff,transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false}
+    this.silk=batch(solid(plane,{...icy,map:silk()}),140)
+    this.thread=batch(solid(dash,icy),180)
+    this.mist=batch(solid(plane,{...icy,map:street.glow,opacity:.41}),240)
+    this.fuse=batch(solid(plane,{...icy,map:street.glow,color:0xff491e,opacity:.89}),240)
     // The smoke hides bodies. Keep the attack tells just bright enough to dodge.
-    for(const batch of [this.warning,this.barbs,this.ripple,this.ammo,this.aura]){
+    for(const batch of [this.warning,this.barbs,this.ripple,this.ammo,this.aura,this.silk,this.thread,this.fuse]){
       for(const m of batch.parts){
         m.material.transparent=true
         m.material.depthWrite=false
@@ -71,7 +97,7 @@ export class Cast {
     this.reset()
   }
   reset(){
-    this.gore.reset();this.traces=[];this.hot=[];this.cases=[];this.chips=[];this.howls=[]
+    this.gore.reset();this.traces=[];this.hot=[];this.cases=[];this.chips=[];this.howls=[];this.webs=[]
     this.burst=null;this.street.flash.intensity=0;this.kick=0
   }
   read(state,audio){
@@ -110,6 +136,10 @@ export class Cast {
       }else if(what===7){
         this.howls.push({x,y,t});audio.play('snarl',.68,.7)
       }else if(what===8)this.chips.push({x,y,t,height:.14,yaw,broken:false})
+      else if(what===9)this.webs.push({x,y,t})
+      else if(what===10){
+        this.hot.push({x,y,t});audio.play('thump',.85,1.1);this.kick=.67
+      }
     }
   }
   update(s,dt,audio,width,height){
@@ -131,6 +161,10 @@ export class Cast {
     gun.position.set(s.x+s.ax*grip+s.ay*.06,1.45+bob,-s.y-s.ay*grip+s.ax*.06)
     gun.rotation.set(0,face,.096*this.kick,'YXZ')
     this.shadow.add(flat(s.x,s.y,.018,face,2.1,1.35))
+    if(s.webbed>0){
+      this.silk.add(flat(s.x,s.y,.096,.2,2.2*Math.min(1,s.webbed*5)))
+      this.mist.add(flat(s.x,s.y,.23,0,2.94))
+    }
     this.visibleCount=0
     for(let j=s.actorsAt;j<s.boltsAt;j+=ACTOR_SIZE){
       const x=f[j],y=f[j+1],k=f[j+4],tell=f[j+6],hurt=f[j+7],id=f[j+8]
@@ -140,20 +174,35 @@ export class Cast {
       const sx=(x-s.x-y+s.y)*Math.SQRT1_2
       const sy=(x-s.x+y-s.y)*Math.SQRT1_2*Math.sin(PITCH)
       if(Math.abs(sx)<width*.5 && Math.abs(sy)<height*.5)this.visibleCount++
-      const jump=k===3&&rush>0?1.3*Math.sin(pi*rush/.46):0
+      const jump=k===shade?.41+.14*Math.sin(t*3.2+id):k===3&&rush>0?1.3*Math.sin(pi*rush/.46):0
       const gait=f[j+5]
-      const resting=s.phase===TITLE||tell>0||(k===2&&(x-s.x)**2+(y-s.y)**2<74)
+      const resting=s.phase===TITLE||tell>0||(k===2&&(x-s.x)**2+(y-s.y)**2<74)||(k===weaver&&(x-s.x)**2+(y-s.y)**2<40)
       const frame=resting?12:Math.floor(gait*12)%12
       const body=resting?this.stand[k]:this.walk[k][frame]
-      const scale=.94+((id*17)%19)*.0065
+      const scale=.94+((id*17)%19)*.0065+(k===husk&&tell>0?.36*(.91-tell):0)
       const breathing=resting?.018*Math.sin(t*2.7+id):0
-      const h=scale+breathing-(tell>0&&k!==7?.16:0)
+      const h=scale+breathing-(tell>0&&k!==7&&k!==husk?.16:0)
       const transform=pose(x,y,jump,a,scale,h,scale,-hurt*.87-(tell>0&&k===6?.12:0))
-      body.add(transform,hurt>.06?burn:frenzy>0?enraged:white)
+      body.add(transform,hurt>.06?burn:k===husk&&tell>0?blazing:frenzy>0?enraged:k===shade?cold:white)
       this.armor.add(k,frame,rank,transform)
       const r=shadowRadius[k]
       this.shadow.add(flat(x,y,.017,a,r*1.5-jump*.6,r-jump*.36))
-      if(tell>0&&k===3){
+      if(k===shade){
+        for(let i=0;i<3;i++){
+          const d=.16+i*.35
+          this.mist.add(flat(x-d*f[j+2],y-d*f[j+3],jump+i*.13,a,2.2-i*.47,1.61-i*.34))
+        }
+      }else if(k===hound&&(tell>0||rush>0)){
+        const d=.66+(tell>0?.04:0)
+        this.fuse.add(flat(x+d*f[j+2],y+d*f[j+3],.65,a,tell>0?1.18:.68,.56))
+      }else if(tell>0&&k===husk){
+        this.ripple.add(flat(x,y,.072,0,3.05))
+        this.ripple.add(flat(x,y,.09,0,3.05*(1.-tell/.9)))
+        this.fuse.add(flat(x,y,1.04,0,2.93+.37*Math.sin(t*29)))
+      }else if(tell>0&&k===weaver){
+        this.silk.add(flat(x+f[j+2]*.74,y+f[j+3]*.74,.61,a,1.24-tell))
+        this.thread.add(pose(x+f[j+2]*1.3,y+f[j+3]*1.3,.57,a,1.54,.024,.024))
+      }else if(tell>0&&k===3){
         const tx=x+f[j+2]*2.05,ty=y+f[j+3]*2.05
         for(const sign of [-1,1]){
           const q=a+sign*.42
@@ -179,6 +228,10 @@ export class Cast {
         this.fire.add(pose(x,y,.87,a,.41,width*.66,width*.66))
         this.spark.add(pose(x-f[j+2]*1.17,y-f[j+3]*1.17,.87,a,2.4,width,1))
         this.flare.add(flat(x,y,.86,a,2.5,1.26))
+      }else if(payload===3){
+        this.silk.add(flat(x,y,.58,a+t*3,.83))
+        this.thread.add(pose(x-f[j+2]*.52,y-f[j+3]*.52,.55,a,1.28,.036,.034))
+        this.mist.add(flat(x,y,.57,a,1.78))
       }else if(payload===2){
         this.barbs.add(pose(x,y,.72,a,.41,.068,.068))
         this.shards.add(pose(x+f[j+2]*.23,y+f[j+3]*.23,.72,a,.31,.05,.05))
@@ -225,6 +278,11 @@ export class Cast {
         if(z>.025)this.shards.add(pose(c.x+Math.cos(a)*r,c.y+Math.sin(a)*r,z,a,
           (1-u)*.27,.022,.023,.24*(i%6-3)-u))
       }
+    }
+    while(this.webs.length&&time-this.webs[0].t>.4)this.webs.shift()
+    for(const p of this.webs){
+      const u=(time-p.t)/.4
+      this.silk.add(flat(p.x,p.y,.055,0,2.36*Math.sin(u*pi)))
     }
     while(this.howls.length&&time-this.howls[0].t>.53)this.howls.shift()
     for(const p of this.howls)this.ripple.add(flat(p.x,p.y,.058,0,.4+11.5*(time-p.t)))

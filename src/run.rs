@@ -31,7 +31,7 @@ pub const ROCKET: usize = 4;
 pub const MAX_LEVEL: u8 = 5;
 
 pub const fn wave_size(wave: u32) -> usize {
-    20 + 14 * wave.saturating_sub(1) as usize
+    26 + 18 * wave.saturating_sub(1) as usize
 }
 
 pub const GUNS: [Gun; 5] = [

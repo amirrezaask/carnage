@@ -2,7 +2,7 @@
 //! let a moving operator slide along the doors and a pack split around the ends.
 use crate::math::{V, v};
 
-// Shared with the renderer through carnage_street. Metres and heading in radians.
+// Shared with the renderer through carnage_rules. Metres and heading in radians.
 pub(crate) const LAYOUT: [[f32; 3]; 12] = [
     [22.9, 22.7, -0.29],
     [9.6, 23.8, 1.71],

@@ -2,7 +2,7 @@ import {clearWave,demonstration} from '../web/review.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {createSimulation,TITLE,COMBAT,DEPLOY,EQUIP,HOME,RELOAD,BUY,ACTOR_SIZE,EVENT_SIZE,SPECIES} from '../web/runtime.js'
+import {createSimulation,TITLE,COMBAT,DEPLOY,EQUIP,HOME,RELOAD,BUY,AIRSTRIKE,SHOCKWAVE,ACTOR_SIZE,EVENT_SIZE,SPECIES} from '../web/runtime.js'
 const wasm=await readFile(new URL('../dist/review/carnage.wasm',import.meta.url))
 test('browser memory view, events and commands',async()=>{
   const {state:s,action,tick,wrecks}=await createSimulation(wasm)
@@ -55,19 +55,19 @@ test('full first wave, paid shotgun, upgrade, and next deployment',async()=>{
     assert.equal(s.phase,2)
   }
   clear()
-  assert.equal(s.kills,20)
-  assert.equal(s.cash,200)
+  assert.equal(s.kills,26)
+  assert.equal(s.cash,260)
   assert.equal(action(BUY,1),true)
   assert.equal(action(5),true)
   tick()
   assert.equal(s.wave,2)
   assert.equal(s.slot,1)
-  assert.equal(s.cash,20)
+  assert.equal(s.cash,80)
   const width=s.guns[1].width
   clear()
   assert.equal(action(BUY,1),true)
   tick()
-  assert.equal(s.cash,190)
+  assert.equal(s.cash,350)
   assert.equal(s.guns[1].level,2)
   assert.ok(Math.abs(s.guns[1].width/width-1.35)<.0001)
   assert.equal(action(5),true)
@@ -97,11 +97,38 @@ test('wave 14 transmits all species, breakable gear, attacks and weapon changes'
   }
   assert.equal(s.phase,COMBAT)
   assert.equal(s.wave,14)
-  assert.equal(s.kills+s.remaining,202)
+  assert.equal(s.kills+s.remaining,260)
   assert.ok(s.kills>40)
   assert.equal(species.size,SPECIES.length)
   assert.deepEqual(ranks,new Set([1,2,3]))
   assert.ok(lostPlate&&lostMask)
   assert.deepEqual(weapons,new Set([1,2,3,4]))
   assert.ok(effects.has(7)&&effects.has(8))
+  assert.ok(effects.has(11)&&effects.has(12))
+})
+
+test('support taps cross a zero-length frame and reset on a fresh deployment',async()=>{
+  const {action,tick,rules}=await createSimulation(wasm)
+  assert.equal(action(AIRSTRIKE),false)
+  assert.equal(action(SHOCKWAVE),false)
+  action(DEPLOY,47)
+  assert.equal(action(AIRSTRIKE),true)
+  assert.equal(action(AIRSTRIKE),false)
+  assert.equal(tick().events,0)
+  const s=tick(1/60,0,0,0,-1)
+  assert.equal(s.raw[s.eventsAt],11)
+  assert.equal(s.raw[s.eventsAt+4],-1)
+  assert.ok(s.air>149 && s.air<=rules.air)
+  assert.equal(action(SHOCKWAVE),true)
+  tick(1/60)
+  assert.equal(s.raw[s.eventsAt],12)
+  assert.ok(s.shock>119 && s.shock<=rules.shock)
+  assert.equal(s.guns[0].rounds,15)
+  action(HOME)
+  action(DEPLOY,48)
+  tick()
+  assert.equal(s.shock+s.air,0)
+  assert.ok(action(103))
+  assert.equal(action(AIRSTRIKE),false)
+  assert.equal(action(SHOCKWAVE),false)
 })

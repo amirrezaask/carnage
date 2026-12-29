@@ -7,10 +7,10 @@ const pi=Math.PI,tau=2*pi
 const recent=160
 const flecks=6144
 const speed=[1,1.34,1.12,1.16,1.55]
-const mass=[1,1.46,1.22,1.18,1.07,1.08,1.26,1.41]
-const chest=[.55,1.45,.76,.62,1.1,.42,.71,1.72]
-const settled=[.225,.25,.23,.26,.26,.21,.23,.39]
-const upright=kind=>kind===1||kind===7
+const mass=[1,1.46,1.22,1.18,1.07,1.08,1.26,1.41,1.05,1.18,1.15,1.31]
+const chest=[.55,1.45,.76,.62,1.1,.42,.71,1.72,.66,.57,.76,1.33]
+const settled=[.225,.25,.23,.26,.26,.21,.23,.39,.2,.17,.22,.38]
+const upright=kind=>kind===1||kind===7||kind===10||kind===11
 const steel=new T.Color(.52,.47,.42)
 const corpseTint=[new T.Color(.76,.38,.42),new T.Color(.59,.59,.27)]
 const fragmentTint=[new T.Color(.72,.58,.52),new T.Color(.43,.34,.34),new T.Color(.82,.33,.32),new T.Color(.52,.61,.62)]
@@ -46,7 +46,7 @@ function toss(random,w,index){
   const yaw=w.yaw+(organ||w.blast?random()*tau:fan*(.67+random()*.78)+(random()-.5)*.8)
   const impulse=(organ?.75+random()*1.8:.61+random()*.98)*w.force
   const flight=(.36+random()*.275)*(w.blast?1.18:1)
-  const height=organ?.068:[.164,.238,.14,.189,.221,.162,.18,.28][w.kind]
+  const height=organ?.068:[.164,.238,.14,.189,.221,.162,.18,.28,.15,.15,.19,.26][w.kind]
   const reach=organ?.68+random()*.65:1
   return {
     yaw,flight,reach,height,organ,

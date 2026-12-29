@@ -1,10 +1,14 @@
 //! One producer and one synchronous browser consumer. The view of our float
 //! buffer is valid until the next call into the module. JavaScript reacquires
 //! it each frame in case WebAssembly memory has grown.
-use crate::arena::{Arena, Controls, Effect, Payload};
+use crate::arena::{Arena, Controls, DT, Effect, Payload};
 use crate::math::{V, v};
 use crate::run::{GUNS, Phase};
 use crate::street::LAYOUT;
+use crate::support::{
+    AIR_COUNT, AIR_DELAY, AIR_INTERVAL, AIR_SECONDS, AIR_SPACING, Ability, SHOCK_RADIUS,
+    SHOCK_SECONDS,
+};
 use std::cell::RefCell;
 
 struct Session {
@@ -51,6 +55,9 @@ impl Session {
             a.foes.len() as f32,
             a.bolts.len() as f32,
             a.events.len() as f32,
+            a.webbed,
+            a.recharge(Ability::Airstrike),
+            a.recharge(Ability::Shockwave),
         ]);
         for (i, g) in GUNS.iter().enumerate() {
             let l = r.level[i];
@@ -80,6 +87,7 @@ impl Session {
                 e.rush,
                 e.rank() as u8 as f32,
                 e.frenzy,
+                e.stun,
             ]);
         }
         for b in &a.bolts {
@@ -87,6 +95,7 @@ impl Session {
                 Payload::Acid => 0.,
                 Payload::Rocket(_) => 1.,
                 Payload::Barb => 2.,
+                Payload::Web => 3.,
             };
             f.extend_from_slice(&[b.pos.x, b.pos.y, b.dir.x, b.dir.y, kind, b.life]);
         }
@@ -101,6 +110,10 @@ impl Session {
                 Effect::Armor(p, d, pieces, kind) => (6, p, d, usize::from(pieces), kind as u8),
                 Effect::Howl(p) => (7, p, V::ZERO, 0, 0),
                 Effect::Barb(p) => (8, p, V::ZERO, 0, 0),
+                Effect::Web(p) => (9, p, V::ZERO, 0, 0),
+                Effect::Rupture(p) => (10, p, V::ZERO, 0, 0),
+                Effect::Airstrike(p, d) => (11, p, d, 0, 0),
+                Effect::Shockwave(p) => (12, p, V::ZERO, 0, 0),
             };
             f.extend_from_slice(&[
                 id as f32,
@@ -118,12 +131,21 @@ impl Session {
 }
 
 // SAFETY: Unique WebAssembly export, fixed scalar result as for carnage_frame.
-// A single startup read gives the renderer the collision geometry.
+// A startup read shares collision geometry and ability timing with the renderer.
 #[unsafe(no_mangle)]
-pub extern "C" fn carnage_street() -> *const f32 {
+pub extern "C" fn carnage_rules() -> *const f32 {
     SESSION.with_borrow_mut(|s| {
         s.data.clear();
-        s.data.push(LAYOUT.len() as f32);
+        s.data.extend_from_slice(&[
+            f32::from(AIR_SECONDS),
+            f32::from(SHOCK_SECONDS),
+            f32::from(AIR_DELAY) * DT,
+            f32::from(AIR_INTERVAL) * DT,
+            AIR_SPACING,
+            f32::from(AIR_COUNT),
+            SHOCK_RADIUS,
+            LAYOUT.len() as f32,
+        ]);
         s.data.extend_from_slice(LAYOUT.as_flattened());
         s.data.as_ptr()
     })
@@ -171,6 +193,8 @@ pub extern "C" fn carnage_action(key: u32, arg: u32) -> bool {
             3 => a.run.load(),
             4 => a.run.purchase(arg as usize),
             5 => a.depart(),
+            6 => a.call(Ability::Airstrike),
+            7 => a.call(Ability::Shockwave),
             #[cfg(feature = "review")]
             101 => {
                 *a = Arena::stage(4, 44, 2);

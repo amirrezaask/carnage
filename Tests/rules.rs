@@ -1,4 +1,10 @@
-use carnage::{arena::*, math::*, run::*, weather::Weather};
+use carnage::{
+    arena::*,
+    math::*,
+    run::*,
+    support::Ability::{Airstrike, Shockwave},
+    weather::Weather,
+};
 
 #[test]
 fn no_auto_fire_and_no_dropped_taps() {
@@ -32,7 +38,7 @@ fn shop_is_between_waves_and_obeys_prices() {
     let mut r = Run::default();
     assert!(!r.purchase(1));
     for n in 1..=25 {
-        assert_eq!(r.remaining, 20 + 14 * (n - 1));
+        assert_eq!(r.remaining, 26 + 18 * (n - 1));
         for _ in 0..r.remaining {
             r.reward();
         }
@@ -40,10 +46,10 @@ fn shop_is_between_waves_and_obeys_prices() {
         assert!(r.shoot().is_none());
         assert!(!r.purchase(6));
         if n == 1 {
-            assert_eq!(r.cash, 200);
+            assert_eq!(r.cash, 260);
             assert!(!r.purchase(2));
             assert!(r.purchase(1));
-            assert_eq!(r.cash, 20);
+            assert_eq!(r.cash, 80);
             assert_eq!(r.selected, 1);
         }
         for (slot, g) in GUNS.iter().enumerate() {
@@ -479,7 +485,7 @@ fn each_new_threat_has_a_distinct_counterplay() {
 
 #[test]
 fn armor_and_species_enter_on_schedule_and_stragglers_close_the_gap() {
-    let mut seen = [false; 8];
+    let mut seen = [false; 12];
     for wave in 1..=7 {
         let mut a = Arena::new(179);
         a.run.wave = wave;
@@ -532,4 +538,278 @@ fn the_last_flanker_closes_on_a_circling_player() {
         }
     }
     panic!("Flanker never closed to flashlight range");
+}
+
+#[test]
+fn hound_telegraphs_then_tracks_and_tires() {
+    let mut a = encounter(Kind::Hound, 8., Rank::Bare);
+    a.frame(DT, Controls::default());
+    assert!(a.foes[0].windup > 0.24);
+    for _ in 0..34 {
+        a.frame(DT, Controls::default());
+    }
+    assert!(a.foes[0].rush > 0.5);
+    a.player.y = -2.;
+    a.frame(DT, Controls::default());
+    assert!(a.foes[0].facing.y < -0.2);
+    for _ in 0..90 {
+        a.frame(DT, Controls::default());
+    }
+    let resting = a.foes[0].pos;
+    a.frame(0.1, Controls::default());
+    assert_eq!(a.foes[0].pos, resting);
+}
+
+#[test]
+fn web_is_telegraphed_slowing_and_temporary() {
+    let mut a = encounter(Kind::Weaver, 6., Rank::Bare);
+    a.frame(DT, Controls::default());
+    assert!(a.foes[0].windup > 0.6 && a.bolts.is_empty());
+    let mut flew = false;
+    for _ in 0..192 {
+        a.frame(DT, Controls::default());
+        flew |= a.bolts.iter().any(|b| matches!(b.payload, Payload::Web));
+    }
+    assert!(flew && a.webbed > 1.);
+    assert_eq!(a.run.hp, 96);
+    let retreat = Controls {
+        movement: v(-1., 0.),
+        ..Default::default()
+    };
+    a.frame(DT, retreat);
+    assert!((a.player.x + DT * 3.72).abs() < 0.0001);
+    for _ in 0..204 {
+        a.frame(DT, retreat);
+    }
+    assert_eq!(a.webbed, 0.);
+    let start = a.player.x;
+    a.frame(DT, retreat);
+    assert!((a.player.x - start + DT * 5.6).abs() < 0.0001);
+}
+
+#[test]
+fn a_husk_gives_time_to_escape_before_its_one_blast() {
+    for escape in [false, true] {
+        let mut a = encounter(Kind::Husk, 1.5, Rank::Elite);
+        a.frame(DT, Controls::default());
+        assert!(a.foes[0].windup > 0.8);
+        let mut blasts = 0;
+        for _ in 0..145 {
+            a.frame(
+                DT,
+                Controls {
+                    movement: if escape { v(-1., 0.) } else { V::ZERO },
+                    ..Default::default()
+                },
+            );
+            blasts += a
+                .events
+                .iter()
+                .filter(|e| matches!(e, Effect::Rupture(_)))
+                .count();
+        }
+        assert_eq!(blasts, 1);
+        assert_eq!(a.run.hp, if escape { 100 } else { 79 });
+        assert_eq!((a.run.phase, a.run.kills, a.run.cash), (Phase::Shop, 1, 10));
+    }
+}
+
+#[test]
+fn aiming_at_the_shade_slows_it_only_in_beam_range() {
+    let mut a = encounter(Kind::Shade, 8., Rank::Bare);
+    let aim = Controls {
+        aim: V::X,
+        ..Default::default()
+    };
+    a.frame(DT, aim);
+    assert!((8. - a.foes[0].pos.x - 0.62 * DT).abs() < 0.0001);
+    let start = a.foes[0].pos.x;
+    a.frame(
+        DT,
+        Controls {
+            aim: V::X.perp(),
+            ..aim
+        },
+    );
+    assert!(start - a.foes[0].pos.x > 4.5 * DT);
+    a.foes[0].pos = v(12., 0.);
+    a.frame(DT, aim);
+    assert!(12. - a.foes[0].pos.x > 4.5 * DT);
+}
+
+#[test]
+fn support_recharges_only_during_combat_and_holds_a_single_charge() {
+    let mut a = Arena::title();
+    assert!(!a.call(Airstrike));
+    assert!(!a.call(Shockwave));
+    let mut a = Arena::new(1);
+    a.run.remaining = 0;
+    for skill in [Shockwave, Airstrike] {
+        assert!(a.call(skill));
+        assert!(!a.call(skill));
+    }
+    a.frame(0., Controls::default());
+    assert!(a.events.is_empty());
+    a.frame(DT, Controls::default());
+    assert_eq!(a.run.phase, Phase::Shop);
+    assert_eq!(
+        a.events
+            .iter()
+            .filter(|e| matches!(e, Effect::Airstrike(..) | Effect::Shockwave(_)))
+            .count(),
+        2
+    );
+    for _ in 0..900 {
+        a.frame(0.1, Controls::default());
+    }
+    assert_eq!(a.recharge(Airstrike), 150.);
+    assert_eq!(a.recharge(Shockwave), 120.);
+    assert!(!a.call(Shockwave));
+    assert!(a.depart());
+    a.run.remaining = 0;
+    for _ in 0..120 * 120 - 1 {
+        a.frame(DT, Controls::default());
+        assert!(!a.call(Shockwave));
+        assert!(!a.call(Airstrike));
+        assert!(
+            a.events.is_empty(),
+            "a flight carried over to the next wave"
+        );
+    }
+    a.frame(DT, Controls::default());
+    assert_eq!(a.recharge(Shockwave), 0.);
+    assert!(a.call(Shockwave));
+    assert!(!a.call(Airstrike));
+    assert!((a.recharge(Airstrike) - 30.).abs() < 0.0001);
+    let next = Arena::new(2);
+    assert_eq!(
+        (next.recharge(Airstrike), next.recharge(Shockwave)),
+        (0., 0.)
+    );
+}
+
+#[test]
+fn strike_locks_the_lane_and_uses_normal_armor_remains_and_rewards() {
+    let mut a = encounter(Kind::Brute, 3., Rank::Elite);
+    // A distant foe keeps the wave open until all six strikes have landed.
+    a.foes.push(Enemy::new(v(-23., 0.), Kind::Runner, 2, 2));
+    let ammo = a.run.rounds;
+    assert!(a.call(Airstrike));
+    let launch = Controls {
+        aim: V::X,
+        ..Default::default()
+    };
+    a.frame(DT, launch);
+    assert!(matches!(
+        a.events.as_slice(),
+        [Effect::Airstrike(V::ZERO, V::X)]
+    ));
+    let mut hits = Vec::new();
+    let mut helmet = false;
+    let mut deaths = 0;
+    for i in 1..=196 {
+        a.frame(
+            DT,
+            Controls {
+                movement: v(0., -1.),
+                aim: V::X.perp(),
+                ..Default::default()
+            },
+        );
+        for e in &a.events {
+            match *e {
+                Effect::Blast(p) => hits.push((i, p)),
+                Effect::Armor(_, _, 3, Kind::Brute) => helmet = true,
+                Effect::Death(_, _, ROCKET, Kind::Brute) => deaths += 1,
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(
+        hits,
+        (0..6)
+            .map(|i| (90 + 19 * i, v(3. * (i + 1) as f32, 0.)))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(a.run.rounds, ammo);
+    assert_eq!(
+        (helmet, deaths, a.run.kills, a.run.cash, a.run.hp),
+        (true, 1, 1, 10, 100)
+    );
+    assert!(!a.call(Airstrike));
+    assert_eq!(a.recharge(Shockwave), 0.);
+}
+
+#[test]
+fn shockwave_interrupts_attacks_clears_silk_and_preserves_friendly_rockets() {
+    let mut a = encounter(Kind::Ravager, 2., Rank::Elite);
+    a.foes[0].rush = 0.5;
+    a.foes[0].frenzy = 2.;
+    a.foes.push(Enemy::new(v(1., 0.), Kind::Runner, 1, 2));
+    a.foes
+        .push(Enemy::new(v(0., -5.), Kind::Husk, 8, 3).armored(Rank::Plated));
+    a.foes[2].windup = DT;
+    a.foes.push(Enemy::new(v(-7., 0.), Kind::Brute, 9, 4));
+    let outside_hp = a.foes[3].hp;
+    a.webbed = 1.;
+    for payload in [
+        Payload::Acid,
+        Payload::Barb,
+        Payload::Web,
+        Payload::Rocket(100.),
+    ] {
+        a.bolts.push(Projectile {
+            pos: v(0., 0.4),
+            dir: V::X.perp(),
+            payload,
+            life: 1.,
+        });
+    }
+    a.bolts.push(Projectile {
+        pos: v(0., 9.),
+        dir: V::X,
+        payload: Payload::Web,
+        life: 2.,
+    });
+    assert!(a.call(Shockwave));
+    a.frame(DT, Controls::default());
+    assert_eq!(a.player, V::ZERO);
+    assert_eq!(a.webbed, 0.);
+    assert_eq!(a.bolts.len(), 2);
+    assert!(matches!(a.bolts[0].payload, Payload::Rocket(_)));
+    assert!(matches!(a.bolts[1].payload, Payload::Web));
+    assert_eq!((a.run.hp, a.run.kills, a.run.cash), (100, 1, 10));
+    assert_eq!(a.foes[0].rank(), Rank::Plated);
+    assert_eq!(a.foes[2].hp, outside_hp);
+    for e in &a.foes[..2] {
+        assert!(e.stun > 1.);
+        assert_eq!((e.rush, e.windup, e.frenzy), (0., 0., 0.));
+    }
+    assert_eq!(a.foes[2].stun, 0.);
+    for _ in 0..60 {
+        a.frame(DT, Controls::default());
+    }
+    assert!(a.foes[0].pos.x > 4.);
+    assert!(!a.call(Shockwave));
+}
+
+#[test]
+fn airstrike_rearms_after_exactly_two_and_a_half_minutes() {
+    let mut a = Arena::new(2);
+    a.run.remaining = 0;
+    assert!(a.call(Airstrike));
+    a.frame(DT, Controls::default());
+    // Each detonation checks for a cleared wave. Hold one monster out of
+    // combat range while the bombs land, then isolate the recharge timer.
+    a.foes.push(Enemy::new(v(-24., 0.), Kind::Runner, 2, 1));
+    for i in 1..=18000 {
+        if i == 200 {
+            a.foes.clear();
+        }
+        assert!(!a.call(Airstrike));
+        a.frame(DT, Controls::default());
+    }
+    assert_eq!(a.recharge(Airstrike), 0.);
+    assert!(a.call(Airstrike));
+    assert!(!a.call(Airstrike));
 }

@@ -1,8 +1,8 @@
 export const TITLE = 0, COMBAT = 1, SHOP = 2, DEAD = 3
-export const HOME = 0, DEPLOY = 1, EQUIP = 2, RELOAD = 3, BUY = 4, NEXT = 5
-export const ACTOR_SIZE = 12, BOLT_SIZE = 6, EVENT_SIZE = 7
+export const HOME = 0, DEPLOY = 1, EQUIP = 2, RELOAD = 3, BUY = 4, NEXT = 5, AIRSTRIKE = 6, SHOCKWAVE = 7
+export const ACTOR_SIZE = 13, BOLT_SIZE = 6, EVENT_SIZE = 7
 export const GUNS = ['Sidearm', 'PumpGun', 'Carbine', 'Rotary', 'Launcher']
-export const SPECIES = ['Runner', 'Brute', 'Spitter', 'Leaper', 'Stalker', 'Stinger', 'Ravager', 'Bellower']
+export const SPECIES = ['Runner', 'Brute', 'Spitter', 'Leaper', 'Stalker', 'Stinger', 'Ravager', 'Bellower', 'Hound', 'Weaver', 'Husk', 'Shade']
 export const FIRST_WEAPON = 1 + SPECIES.length
 export const CAST = ['Operator', ...SPECIES, ...GUNS]
 export const MODELS = ['Street','Deck','Drain','Muzzle','Case','Remains',
@@ -15,9 +15,10 @@ export const AUDIO = ['pistol','scatter','rifle','rotary','launch','lock','hit',
 export async function createSimulation(bytes) {
   const {instance} = await WebAssembly.instantiate(bytes)
   const {memory,carnage_frame:frame,carnage_action:action}=instance.exports
-  const map=instance.exports.carnage_street()
-  const count=new Float32Array(memory.buffer,map,1)[0]
-  const wrecks=Array.from({length:count},(_,i)=>Array.from(new Float32Array(memory.buffer,map+4+i*12,3)))
+  const map=instance.exports.carnage_rules()
+  const [air,shock,delay,interval,spacing,salvo,radius,count]=new Float32Array(memory.buffer,map,8)
+  const rules={air,shock,delay,interval,spacing,salvo,radius}
+  const wrecks=Array.from({length:count},(_,i)=>Array.from(new Float32Array(memory.buffer,map+32+i*12,3)))
   const guns=GUNS.map(()=>({}))
   const result={guns}
   const tick=(dt=0,dx=0,dy=0,ax=0,ay=0,fire=false)=>{
@@ -28,8 +29,8 @@ export async function createSimulation(bytes) {
     ;[,result.phase,result.time,result.wave,result.remaining,result.hp,result.kills,result.cash,
       result.slot,result.cooldown,result.reload,result.immunity,result.x,result.y,result.ax,result.ay,
       result.gait,result.moving,result.sky,result.rain,result.mist,result.wind,result.flash,
-      result.count,result.bolts,result.events]=f
-    let i=26
+      result.count,result.bolts,result.events,result.webbed,result.air,result.shock]=f
+    let i=29
     for(const g of guns) {
       g.level=f[i++]; g.rounds=f[i++]; g.capacity=f[i++]; g.price=f[i++]
       g.damage=f[i++]; g.next=f[i++]; g.pellets=f[i++]; g.reload=f[i++]
@@ -42,5 +43,5 @@ export async function createSimulation(bytes) {
     return result
   }
   tick()
-  return {state:result,wrecks,tick,action:(k,arg=0)=>Boolean(action(k,arg))}
+  return {state:result,wrecks,rules,tick,action:(k,arg=0)=>Boolean(action(k,arg))}
 }

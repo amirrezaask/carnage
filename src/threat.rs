@@ -12,6 +12,10 @@ pub enum Kind {
     Stinger,
     Ravager,
     Bellower,
+    Hound,
+    Weaver,
+    Husk,
+    Shade,
 }
 
 impl Kind {
@@ -19,6 +23,10 @@ impl Kind {
     pub(crate) fn pick(wave: u32, slot: usize, roll: u32) -> Self {
         use Kind::*;
         match (wave, slot) {
+            (1, 1) => Hound,
+            (3, 1) => Weaver,
+            (4, 1) => Shade,
+            (5, 1) => Husk,
             (2, 0) => Brute,
             (2, 1) => Stalker,
             (3, 0) => Spitter,
@@ -34,6 +42,10 @@ impl Kind {
                 39..=45 if wave >= 5 => Stinger,
                 46..=52 if wave >= 6 => Ravager,
                 53..=56 if wave >= 7 => Bellower,
+                57..=66 => Hound,
+                67..=71 if wave >= 3 => Weaver,
+                72..=77 if wave >= 5 => Husk,
+                78..=82 if wave >= 4 => Shade,
                 _ => Runner,
             },
         }
@@ -49,13 +61,17 @@ impl Kind {
             Self::Stinger => 59.,
             Self::Ravager => 126.,
             Self::Bellower => 166.,
+            Self::Hound => 31.,
+            Self::Weaver => 55.,
+            Self::Husk => 58.,
+            Self::Shade => 89.,
         }
     }
 
     fn plating(self) -> f32 {
         match self {
             Self::Brute | Self::Bellower => 74.,
-            Self::Ravager => 52.,
+            Self::Ravager | Self::Shade => 52.,
             _ => 34.,
         }
     }
@@ -70,6 +86,10 @@ impl Kind {
             Self::Stinger => 3.2,
             Self::Ravager => 2.76,
             Self::Bellower => 2.15,
+            Self::Hound => 3.47,
+            Self::Weaver => 2.87,
+            Self::Husk => 3.36,
+            Self::Shade => 4.65,
         }
     }
 
@@ -78,7 +98,9 @@ impl Kind {
             Self::Brute | Self::Stalker => 2.15,
             Self::Spitter | Self::Ravager => 2.45,
             Self::Bellower => 1.96,
-            Self::Stinger => 1.48,
+            Self::Stinger | Self::Weaver => 1.48,
+            Self::Hound => 2.73,
+            Self::Shade => 5.2,
             _ => 1.75,
         }
     }
@@ -119,6 +141,8 @@ pub(crate) enum Attack {
     Acid,
     Barbs,
     Howl,
+    Web,
+    Rupture,
 }
 
 pub struct Enemy {
@@ -133,6 +157,8 @@ pub struct Enemy {
     pub facing: V,
     pub stride: f32,
     pub hurt: f32,
+    pub stun: f32,
+    shove: f32,
     pub id: u32,
 }
 
@@ -150,6 +176,8 @@ impl Enemy {
             facing: V::X,
             stride: 0.,
             hurt: 0.,
+            stun: 0.,
+            shove: 0.,
             id,
         }
     }
@@ -176,11 +204,21 @@ impl Enemy {
         self.hurt = 0.11;
     }
 
+    pub(crate) fn repel(&mut self, away: V, force: f32) {
+        self.facing = away * -1.;
+        self.rush = 0.;
+        self.windup = 0.;
+        self.frenzy = 0.;
+        self.stun = 1.24;
+        self.attack = 1.54;
+        self.shove = force;
+    }
+
     pub(crate) fn radius(&self) -> f32 {
         match self.kind {
             Kind::Brute => 0.76,
             Kind::Bellower | Kind::Ravager => 0.63,
-            Kind::Stinger | Kind::Stalker => 0.5,
+            Kind::Stinger | Kind::Stalker | Kind::Weaver | Kind::Shade => 0.5,
             _ => 0.43,
         }
     }
@@ -191,20 +229,27 @@ impl Enemy {
             Kind::Bellower => 17,
             Kind::Ravager if self.rush > 0. => 23,
             Kind::Ravager => 13,
-            Kind::Stalker => 8,
+            Kind::Stalker | Kind::Hound => 8,
+            Kind::Shade => 15,
             _ => 11,
         }
     }
 
-    /// The attack bearing locks when the warning begins. A sidestep must
-    /// take the player off that line even if they cross behind the monster.
-    pub(crate) fn advance(&mut self, player: V, straggler: bool) -> Option<Attack> {
+    /// Leaps, charges and projectiles lock their bearing at the warning.
+    /// Hounds track the operator through a shorter sprint.
+    pub(crate) fn advance(&mut self, player: V, aim: V, straggler: bool) -> Option<Attack> {
         use Kind::*;
         let gap = player - self.pos;
         let distance = gap.len();
         self.attack = (self.attack - DT).max(0.);
         self.hurt = (self.hurt - DT).max(0.);
         self.frenzy = (self.frenzy - DT).max(0.);
+        if self.stun > 0. {
+            self.stun = (self.stun - DT).max(0.);
+            self.pos = (self.pos - self.facing * (self.shove * DT)).limit(EDGE);
+            self.shove *= 0.924;
+            return None;
+        }
         if self.windup > 0. {
             self.windup = (self.windup - DT).max(0.);
             if self.windup > 0. {
@@ -215,13 +260,23 @@ impl Enemy {
                 Ravager => self.rush = 0.62,
                 Stinger => return Some(Attack::Barbs),
                 Bellower => return Some(Attack::Howl),
+                Weaver => return Some(Attack::Web),
+                Husk => return Some(Attack::Rupture),
+                Hound => self.rush = 0.68,
                 _ => unreachable!("only special attacks have a windup"),
             }
         }
         let before = self.pos;
         if self.rush > 0. {
             self.rush = (self.rush - DT).max(0.);
-            let speed = if self.kind == Ravager { 16. } else { 14. };
+            let speed = match self.kind {
+                Ravager => 16.,
+                Hound => {
+                    self.facing = gap.unit();
+                    7.8
+                }
+                _ => 14.,
+            };
             self.pos = (self.pos + self.facing * (speed * DT)).limit(EDGE);
             if self.rush == 0. && self.kind == Ravager {
                 self.attack = 3.1;
@@ -230,11 +285,23 @@ impl Enemy {
             if self.kind == Ravager && self.attack > 2.42 {
                 return None;
             }
+            if self.kind == Hound && self.attack > 1.45 {
+                return None;
+            }
             self.facing = gap.unit();
             let flank = if self.id.is_multiple_of(2) { 1. } else { -1. };
             let mut travel = self.facing;
             if self.attack <= 0. {
                 match self.kind {
+                    Hound if (2.1..9.).contains(&distance) => {
+                        self.windup = 0.26;
+                        self.attack = 2.8;
+                    }
+                    Weaver if distance < 9. => {
+                        self.windup = 0.63;
+                        self.attack = 4.65;
+                    }
+                    Husk if distance < 2.3 => self.windup = 0.9,
                     Spitter if distance < 11.5 => {
                         self.attack = 2.15;
                         return Some(Attack::Acid);
@@ -260,6 +327,7 @@ impl Enemy {
             }
             match self.kind {
                 Spitter if distance < 8.5 => return None,
+                Weaver if distance < 6.35 => return None,
                 Stinger if distance < 8. => travel = self.facing.perp() * flank,
                 Stalker if (3.4..13.).contains(&distance) && (!straggler || distance < 8.5) => {
                     // Converge obliquely so the pack splits around the player.
@@ -271,7 +339,10 @@ impl Enemy {
             }
             // A lone heavy otherwise trails a circling operator indefinitely,
             // just outside the closest zoom and even outside shotgun range.
-            let speed = if straggler && distance > 9.5 {
+            let lit = self.kind == Shade && distance < 11. && self.facing.dot(aim) < -0.934;
+            let speed = if lit {
+                0.62
+            } else if straggler && distance > 9.5 {
                 self.kind.pace().max(4.8)
             } else {
                 self.kind.pace() * if self.frenzy > 0. { 1.25 } else { 1. }

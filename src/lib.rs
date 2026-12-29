@@ -4,5 +4,6 @@ mod bridge;
 pub mod math;
 pub mod run;
 mod street;
+pub mod support;
 mod threat;
 pub mod weather;

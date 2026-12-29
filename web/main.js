@@ -7,6 +7,7 @@ const el=id=>document.getElementById(id)
 const labels=['Operator',...SPECIES,...WEAPONS]
 const credits=['SpatialNeglect','DM-913','DJMaesen','Timsblends','legitbanana',
   'DJMaesen','culerdamage','Mardukblake','Lexington Dath',
+  'Pictorem','misfit410','Rick Stikkelorum','Joshua Garrison',
   'Urpo','Johan Pindeville','SpatialNeglect','Alexander_Borisevich','Tactical_Beard']
 const lore=[
   'Move with WASD. Aim with the mouse. Hold the left button to fire, then press R to reload.',
@@ -18,6 +19,10 @@ const lore=[
   'Twin tails fire a fan of barbs. Slip through the gap as the tails come up.',
   'Lowers its skull and charges in a straight line. Sidestep, then fire while it recovers.',
   'Its howl drives nearby mutants into a frenzy. Kill it before the others catch you.',
+  'Lowers its head and sprints after you. Fire during the crouch or turn as it tires.',
+  'Launches a web that slows you down. Sidestep the blue thread or break free with a shockwave.',
+  'Swells before it bursts. Back out of the ring or kill it before it ruptures.',
+  'Crosses the dark at speed. Keep your flashlight on the skull to slow its approach.',
   'Accurate and quick to reload. Your first line of defense on the street.',
   'Nine pellets per shell. Wait for a cluster before pulling the trigger.',
   'Controlled bursts keep the pack at a distance. A versatile mid-wave choice.',

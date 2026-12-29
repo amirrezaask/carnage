@@ -1,6 +1,6 @@
 // Imported only by the review build. Use real inputs and progression for
 // the armory replay, so this also exercises the Rust/JS event boundary.
-import {ACTOR_SIZE,COMBAT,DEPLOY,EQUIP,AUDIO,CAST,SPECIES} from './runtime.js'
+import {ACTOR_SIZE,COMBAT,DEPLOY,EQUIP,AIRSTRIKE,SHOCKWAVE,AUDIO,CAST,SPECIES} from './runtime.js'
 import {rand} from './art.js'
 
 export function playFrame(s,rangeSquared=150){
@@ -35,6 +35,8 @@ export function demonstration(sim,i){
     dy=Math.sin(theta)
   }
   const [,,ax,ay,shoot]=playFrame(s)
+  if(i===71)sim.action(AIRSTRIKE)
+  if(i===260)sim.action(SHOCKWAVE)
   return [dx,dy,ax,ay,shoot]
 }
 export function battle({sim,view,step},gun,frames){
@@ -80,8 +82,7 @@ export function review(ctx){
 }
 
 const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
-// Show all three fittings at exactly the same camera angle. Rendering two
-// pages lets the native 1080p review window capture all eight creatures.
+// Compare armor at a fixed camera angle, four silhouettes per 1080p page.
 async function armorSheets({renderer,preview},shot){
   for(const node of document.querySelectorAll('body > :not(#world)'))node.hidden=true
   const overlay=document.createElement('canvas')
@@ -94,10 +95,12 @@ async function armorSheets({renderer,preview},shot){
     c.font=font;c.fillStyle=color;c.textAlign=align;c.fillText(label,x,y)
   }
   const amber='#ffb33f',grey='#b4c3cb'
-  const intro=[1,2,3,4,2,5,6,7]
+  const intro=[1,2,3,4,2,5,6,7,1,3,5,4]
   const strikes=['Closes in with the pack','Hits hard at close range','Spits acid','Jumps across your path',
-    'Circles to attack your flank','Fires three barbs at once','Charges in a straight line','Speeds up nearby mutants']
-  for(const page of [0,1]){
+    'Circles to attack your flank','Fires three barbs at once','Charges in a straight line','Speeds up nearby mutants',
+    'Sprints in bursts','Spins a slowing web','Bursts at close range','Slows in the flashlight']
+  const order=SPECIES.map((_,k)=>k)
+  for(let page=0;page*4<SPECIES.length;page++){
     renderer.setClearColor(0x10151b)
     renderer.clear()
     c.clearRect(0,0,960,540)
@@ -118,7 +121,8 @@ async function armorSheets({renderer,preview},shot){
         '15px "DIN Alternate"',grey)
     }
     for(let i=0;i<4;i++){
-      const k=[0,1,4,2,3,5,6,7][page*4+i],y=(page?0:60)+120*i
+      const k=order[page*4+i],y=(page?0:60)+120*i
+      if(k===undefined)break
       c.fillStyle='#31404a';c.fillRect(32,y,896,1)
       text(32,y+35,'WAVE 0'+intro[k],'bold 11px Menlo',amber)
       text(32,y+66,SPECIES[k].toUpperCase(),'28px Impact')
@@ -175,6 +179,7 @@ async function checkNative(ctx,trial,send){
     await shot('Reset')
     return
   }
+  if(trial==='sheets')return armorSheets(view,shot)
   if(trial==='armor'){
     for(let i=1;i<=SPECIES.length;i++){
       for(const level of [1,2,3]){

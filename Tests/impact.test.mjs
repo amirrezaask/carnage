@@ -92,6 +92,7 @@ test('rockets split all species and walking through blood leaves a short trail',
   for(let k=0;k<SPECIES.length;k++){
     gore.impact(k*2,0,1,0,4,k,true,false,5)
     assert.equal(gore.husks[k].parts.filter(p=>!p.organ).length,3)
+    assert.ok(gore.husks[k].parts.every(p=>Number.isFinite(p.height)))
   }
   gore.draw(1.14,()=>true)
   gore.draw(2.5,()=>true)
