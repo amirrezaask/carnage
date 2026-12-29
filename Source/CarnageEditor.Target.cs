@@ -6,6 +6,7 @@ public class CarnageEditorTarget : TargetRules
     {
         Type = TargetType.Editor;
         DefaultBuildSettings = BuildSettingsVersion.Latest;
+        IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_9;
         ExtraModuleNames.Add("Carnage");
     }
 }

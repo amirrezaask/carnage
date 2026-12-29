@@ -177,7 +177,7 @@ void AStormMode::BuildYard()
                 FString::Printf(TEXT("/Game/Carnage/Models/%sMotion/SM_%s_Stride%02d.SM_%s_Stride%02d"),
                                 Names[Species], Names[Species], Frame, Names[Species], Frame);
             auto *Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
-            M->SetStaticMesh(Mesh ? Mesh : Meshes[Species]->GetStaticMesh());
+            M->SetStaticMesh(Mesh ? Mesh : Meshes[Species]->GetStaticMesh().Get());
         }
         else if (I < Muscle)
         {
