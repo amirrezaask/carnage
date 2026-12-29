@@ -7,6 +7,7 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/Canvas.h"
 #include "CanvasItem.h"
+#include "CanvasTypes.h"
 #include "Engine/Font.h"
 #include "Fonts/SlateFontInfo.h"
 #include "Components/AudioComponent.h"
@@ -717,7 +718,12 @@ void AStormHUD::DrawHUD()
         TextAt(TEXT("A / D    Rotate       Wheel    Zoom"), X, 27 * S, .76f, White);
         return;
     }
+    // Every streak has the same wind angle. Rotate the batch once and
+    // transform the anchor points back to keep their screen positions.
     FRandomStream Rain(2176);
+    const FRotationMatrix Wind(FRotator(0, -9 - F.weather.wind * 12, 0));
+    const FMatrix Local = Wind.GetTransposed();
+    Canvas->Canvas->PushRelativeTransform(Wind);
     for (int I = 0; I < int(880 * F.weather.rain); ++I)
     {
         const float Layer = Rain.FRand();
@@ -726,12 +732,14 @@ void AStormHUD::DrawHUD()
         const float X =
             FMath::Frac(Rain.FRand() + Time * .066f + Y / H * (.035f + F.weather.wind * .13f) + .1f) * W;
         const float Alpha = .082f + Layer * Layer * .235f + (Mode->bLightning ? F.weather.flash * .12f : 0);
-        FCanvasTileItem Drop(FVector2D(X, Y), FVector2D(S * (.54 + .47 * Layer), S * (7 + 12 * Layer)),
+        const FVector Anchor = Local.TransformVector({X, Y, 0});
+        FCanvasTileItem Drop(FVector2D(Anchor.X, Anchor.Y),
+                             FVector2D(S * (.54 + .47 * Layer), S * (7 + 12 * Layer)),
                              FLinearColor(.51f, .65f, .78f, Alpha));
         Drop.BlendMode = SE_BLEND_Translucent;
-        Drop.Rotation = FRotator(0, -9 - F.weather.wind * 12, 0);
         Canvas->DrawItem(Drop);
     }
+    Canvas->Canvas->PopTransform();
     if (Mode->bReadyScreen || Mode->bSuspended)
     {
         const float X = 48 * S;

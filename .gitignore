@@ -12,3 +12,9 @@ __pycache__/
 # Rebuilt from Art and Intermediate/Exchange by Tools/mac.sh
 /Content/Carnage/Models/
 /Content/Carnage/Audio/
+# Unreal regenerates these files while staging the locally signed app.
+/Build/Mac/FileOpenOrder/
+/Build/Mac/Resources/Info.Template.plist
+/Build/Mac/Resources/Sandbox.NoNet.entitlements
+/Build/Mac/Resources/Sandbox.Server.entitlements
+/Build/Mac/*.PackageVersionCounter
