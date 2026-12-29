@@ -34,6 +34,12 @@ export function battle({sim,view,step},gun,frames){
 export function review(ctx){
   const {sim,view,step}=ctx
   const trial=new URLSearchParams(location.search).get('trial')
+  const native=window.webkit?.messageHandlers?.check
+  if(native){
+    const send=message=>native.postMessage(message)
+    checkNative(ctx,trial,send).then(()=>send({end:'ok'})).catch(e=>send({end:String(e)+' '+e.stack}))
+    return true
+  }
   if(trial==='wave'){
     sim.action(DEPLOY,1803)
     sim.tick()
@@ -52,4 +58,61 @@ export function review(ctx){
     return true
   }
   return false
+}
+
+const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+async function checkNative(ctx,trial,send){
+  const {step,view,sim,canvas,returnHome,inspect}=ctx
+  const shot=async(name)=>{
+    await frame()
+    await frame()
+    await send({shot:name})
+    await send({log:name+'   '+view.cast.visibleCount+' active on screen, '+view.cast.gore.visible+' nearby bodies, '+view.cast.yard.stains.count+' floor marks'})
+  }
+  await send({log:'Ready '+canvas.width+' × '+canvas.height+' / '+trial})
+  if(trial==='perf')return benchmark(ctx,send)
+  step(1/30)
+  await shot('yard')
+  if(trial==='quick')return
+  for(const [name,weapon,frames] of [['combat',3,62],['aftermath',3,145],['shotgun',1,87],['rocket',4,54]]){
+    returnHome()
+    battle(ctx,weapon,frames)
+    await shot(name)
+  }
+  returnHome()
+  sim.action(102)
+  view.zoom=view.target=31.5
+  step(1/30,[0,0,1,0,true])
+  await shot('swarm')
+  returnHome()
+  sim.action(103)
+  step(0)
+  await shot('armory')
+  returnHome()
+  for(let i=0;i<10;i++){
+    inspect(i)
+    step(0)
+    await shot('Inspect'+String(i).padStart(2,'0'))
+  }
+}
+
+async function benchmark({sim,view,step},send){
+  view.zoom=view.target=31.5
+  sim.action(102)
+  const stats=[],warm=30
+  let previous=0
+  for(let i=0;i<180+warm;i++){
+    const now=await frame()
+    if(i===warm)sim.action(102)
+    step(1/60,[0,0,1,0,true])
+    if(i>=warm){
+      const {triangles,calls}=view.renderer.info.render
+      stats.push({dt:now-previous,n:view.cast.visibleCount,triangles,calls})
+    }
+    previous=now
+  }
+  const mean=k=>Math.round(stats.reduce((a,s)=>a+s[k],0)/stats.length*100)/100
+  await send({log:JSON.stringify({frames:stats.length,fps:1000/mean('dt'),
+    p95:stats.map(s=>s.dt).sort((a,b)=>a-b)[Math.floor(stats.length*.95)],meanVisible:mean('n'),
+    minVisible:Math.min(...stats.map(s=>s.n)),meanTriangles:mean('triangles'),meanCalls:mean('calls')})})
 }

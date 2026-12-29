@@ -297,6 +297,7 @@ async function boot(){
 }
 function failure(e){
   console.error(e);el('loading').hidden=false
+  if(__REVIEW__)window.webkit?.messageHandlers?.check?.postMessage({end:String(e)+' '+e.stack})
   text('load-text','Unable to open the yard. '+e.message)
 }
 boot().catch(failure)
