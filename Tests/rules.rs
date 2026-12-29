@@ -345,7 +345,7 @@ fn shotgun_can_knock_off_both_pieces_but_never_drops_them_twice() {
 #[test]
 fn rockets_obey_falloff_and_upgrade_gains_taper_without_dimming_the_beam() {
     let mut a = encounter(Kind::Brute, 5., Rank::Bare);
-    for y in [2., 3.55, 4.2] {
+    for y in [2., 4.2, 5.7] {
         let mut e = Enemy::new(v(5., y), Kind::Brute, 7, 2);
         e.hp = 500.;
         a.foes.push(e);
@@ -376,6 +376,47 @@ fn rockets_obey_falloff_and_upgrade_gains_taper_without_dimming_the_beam() {
         assert!(gun.damage(5) < gun.damage(1) * 1.81);
         assert!(gun.tracer_width(5) > gun.tracer_width(1) * 2.39);
     }
+}
+
+#[test]
+fn rockets_clear_a_pack_but_heavies_and_outer_armor_can_survive() {
+    let mut a = encounter(Kind::Brute, 6., Rank::Bare);
+    for (i, (y, kind, rank)) in [
+        (-1.6, Kind::Runner, Rank::Elite),
+        (1.5, Kind::Runner, Rank::Bare),
+        (2.6, Kind::Stalker, Rank::Plated),
+        (-3.2, Kind::Brute, Rank::Elite),
+        (4.4, Kind::Runner, Rank::Elite),
+        (-5.8, Kind::Runner, Rank::Bare),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        a.foes
+            .push(Enemy::new(v(6., y), kind, 7, i as u32 + 2).armored(rank));
+    }
+    let outside = a.foes[6].hp;
+    a.run.level[ROCKET] = 1;
+    a.run.rounds[ROCKET] = 5;
+    assert!(a.run.equip(ROCKET));
+    a.frame(
+        DT,
+        Controls {
+            aim: V::X,
+            firing: true,
+            ..Default::default()
+        },
+    );
+    for _ in 0..20 {
+        a.frame(DT, Controls::default());
+    }
+    assert_eq!(a.run.kills, 4);
+    assert_eq!(a.run.cash, 40);
+    assert_eq!(a.foes.len(), 3);
+    assert_eq!(a.foes[0].kind, Kind::Brute);
+    assert_eq!(a.foes[1].rank(), Rank::Bare);
+    assert!(a.foes[1].hp < outside);
+    assert_eq!(a.foes[2].hp, outside);
 }
 
 #[test]

@@ -2,7 +2,7 @@
 
 A single-player, fixed-isometric survival shooter. Rust runs combat and weather in WebAssembly. Three.js draws the yard and the credited Blender cast. The Mac app uses the system WebKit runtime.
 
-See the [brief](Docs/Intent.md), [implementation plan](Docs/Port.md), [model credits](Art/Cast/CREDITS.md) and [environment sources](Art/README.md).
+See the [brief](Docs/Intent.md), [implementation plan](Docs/Port.md), [swarm and weapon balance](Docs/Swarm.md), [model credits](Art/Cast/CREDITS.md) and [environment sources](Art/README.md).
 
 ## Run locally
 
@@ -17,6 +17,8 @@ npm run dev
 
 Open [the local game](http://127.0.0.1:4173/). Press Enter to deploy. Move with WASD, aim with the mouse, fire with the left button and reload with R. Use the wheel to zoom, 1–5 to change weapons and P or Escape to pause. In the armory, Enter buys or improves the selected weapon and Space starts the next wave. From the title press C to examine the models. M toggles music, F toggles effects and L toggles lightning.
 
+In the field guide, use the arrow keys to browse. Select a monster and press 1, 2 or 3 for bare, plated or elite. Drag to turn it, use the wheel to zoom and press Space to toggle rotation. The first plates appear in wave 3 and the first helmets in wave 7. Debris and blood stay in the yard through armory visits until the run ends.
+
 ## Open in a browser without a server
 
 `npm run html` makes `dist/Carnage.html`. Open the file directly in a modern browser with WebGL 2 and gzip decompression support. It contains the same game, models, audio and credits. The whole game also works offline.
@@ -27,6 +29,6 @@ Open [the local game](http://127.0.0.1:4173/). Press Enter to deploy. Move with 
 
 ## Verify
 
-`cargo test` runs the Rust rules. `npm run build -- --review && npm test` also exercises the WebAssembly interface and a repeatable full-wave replay. `npm run dev -- --review` serves the review build. Append `?trial=wave` to replay the first wave and open the armory or `?trial=swarm` for a 240-creature test. Release builds exclude these fixtures.
+`cargo test` runs the Rust rules. `npm test` builds the review version, exercises the WebAssembly interface, replays a wave and checks long-run effects. `npm run dev -- --review` serves the review build. Append `?trial=wave` to replay the first wave and open the armory or `?trial=swarm` for a 240-creature test. Release builds exclude these fixtures. To compare weapon progression with the release simulation, run `npm run build` then `node Tools/balance.mjs`.
 
-For native testing use `npm run mac -- review`, then `python3 Tools/guard.py dist/qa/Carnage.app/Contents/MacOS/Carnage stills` for game frames in `dist/checks`. Replace `stills` with `perf` for a timed wave. Keep the window visible during this test because WebKit suspends animation when the app is covered.
+For native testing use `npm run mac -- review`, then `python3 Tools/guard.py dist/qa/Carnage.app/Contents/MacOS/Carnage stills` for game frames in `dist/checks`. Replace `stills` with `armor` for all 24 fittings, `persistence` for the 1,040-kill comparison, `stress` for a timed 240-creature encounter with 320 existing kills, or `clip dist/reel` for a 16-second combat replay with audio. Keep the window visible during timing runs because WebKit suspends animation when the app is covered.

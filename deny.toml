@@ -1,0 +1,4 @@
+# Carnage is an unpublished game (publish = false). Audit dependency
+# licenses without assigning redistribution rights to the game itself.
+[licenses.private]
+ignore = true

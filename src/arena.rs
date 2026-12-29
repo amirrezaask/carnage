@@ -8,6 +8,8 @@ use std::f32::consts::FRAC_1_SQRT_2;
 pub const EDGE: f32 = 30.;
 pub const LIMIT: usize = 320;
 pub const DT: f32 = 1. / 120.;
+const BLAST_RADIUS: f32 = 4.8;
+const BLAST_CORE: f32 = 1.4;
 const HOME: V = v(18.25, 18.25);
 
 #[derive(Clone, Copy, Debug)]
@@ -360,7 +362,7 @@ impl Arena {
                 self.events.push(Effect::Blast(hit.pos));
                 for e in &mut self.foes {
                     let delta = e.pos - hit.pos;
-                    if delta.sq() < 3.7 * 3.7 {
+                    if delta.sq() < BLAST_RADIUS * BLAST_RADIUS {
                         let old = (e.rank(), e.hp);
                         e.strike(blast_damage(damage, delta.len()));
                         report_impact(&mut self.events, e, old, delta.unit(), ROCKET);
@@ -476,7 +478,8 @@ impl Arena {
 
 fn blast_damage(damage: f32, distance: f32) -> f32 {
     // Full damage on a direct hit, tapering to 20% at the blast perimeter.
-    damage * (1. - 0.8 * ((distance - 1.10) / 2.6).clamp(0., 1.))
+    let falloff = ((distance - BLAST_CORE) / (BLAST_RADIUS - BLAST_CORE)).clamp(0., 1.);
+    damage * (1. - 0.8 * falloff)
 }
 
 fn report_impact(

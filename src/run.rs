@@ -86,8 +86,8 @@ pub const GUNS: [Gun; 5] = [
     Gun {
         cost: 1200,
         capacity: 5,
-        interval: 0.82,
-        base: 200.,
+        interval: 0.74,
+        base: 225.,
         gain: 0.15,
         spread: 0.,
         pellets: 1,
