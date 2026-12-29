@@ -120,7 +120,9 @@ export class Batch {
       const mesh=new T.InstancedMesh(part.geometry,override||part.material,capacity)
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       mesh.count=0;mesh.visible=false
-      mesh.frustumCulled=false
+      // The torch illuminates a fraction of the crowd. Keep the bounds of
+      // moving shadow casters current for each camera and shadow pass.
+      mesh.frustumCulled=shadow
       mesh.castShadow=shadow;mesh.receiveShadow=shadow
       parent.add(mesh)
       return mesh
@@ -142,7 +144,12 @@ export class Batch {
         m.instanceMatrix.clearUpdateRanges()
         m.instanceMatrix.addUpdateRange(0,this.count*16)
         m.instanceMatrix.needsUpdate=true
-        if(m.instanceColor)m.instanceColor.needsUpdate=true
+        if(m.instanceColor){
+          m.instanceColor.clearUpdateRanges()
+          m.instanceColor.addUpdateRange(0,this.count*3)
+          m.instanceColor.needsUpdate=true
+        }
+        if(m.frustumCulled)m.computeBoundingSphere()
       }
     }
     this.count=0

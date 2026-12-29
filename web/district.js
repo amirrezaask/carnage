@@ -229,7 +229,7 @@ export function district(scene,art,wrecks,surface,lamp,smoke){
     for(const mesh of draw.parts){
       mesh.receiveShadow=true
       mesh.instanceMatrix.setUsage(T.StaticDrawUsage)
-      mesh.computeBoundingSphere()
+      if(!mesh.boundingSphere)mesh.computeBoundingSphere()
       mesh.frustumCulled=true
     }
   }
