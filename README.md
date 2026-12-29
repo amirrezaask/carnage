@@ -4,7 +4,7 @@ A single-player, fixed-isometric survival shooter. On Mercer Street you can see 
 
 **Watch the trailer** · 48 seconds · Contains graphic gore and lightning flashes
 
-https://github.com/user-attachments/assets/0ec7afb8-28bc-4008-887a-63e24c4a235a
+https://github.com/user-attachments/assets/f3b9280f-1451-432a-a0dc-e591d811ecd2
 
 [Download the trailer (MP4, 9.6 MB)](Docs/Carnage-Blackout-Trailer.mp4?raw=true) · [View the title screen](Docs/MercerStreet.jpg)
 
