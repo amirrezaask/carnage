@@ -83,7 +83,7 @@ export function review(ctx){
 
 const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 // Compare armor at a fixed camera angle, four silhouettes per 1080p page.
-async function armorSheets({renderer,preview},shot){
+async function armorSheets({renderer,preview},shot,arrivals=false){
   for(const node of document.querySelectorAll('body > :not(#world)'))node.hidden=true
   const overlay=document.createElement('canvas')
   overlay.width=1920;overlay.height=1080
@@ -99,15 +99,15 @@ async function armorSheets({renderer,preview},shot){
   const strikes=['Closes in with the pack','Hits hard at close range','Spits acid','Jumps across your path',
     'Circles to attack your flank','Fires three barbs at once','Charges in a straight line','Speeds up nearby mutants',
     'Sprints in bursts','Spins a slowing web','Bursts at close range','Slows in the flashlight']
-  const order=SPECIES.map((_,k)=>k).sort((a,b)=>intro[a]-intro[b])
-  for(let page=0;page*4<SPECIES.length;page++){
+  const order=SPECIES.map((_,k)=>k).filter(k=>!arrivals||k>=8).sort((a,b)=>intro[a]-intro[b])
+  for(let page=0;page*4<order.length;page++){
     renderer.setClearColor(0x10151b)
     renderer.clear()
     c.clearRect(0,0,960,540)
     if(!page){
       c.fillStyle='#090e12';c.fillRect(0,0,960,60)
       text(32,28,'CARNAGE','24px Impact')
-      text(33,44,'MERCER STREET   /   FIELD GUIDE','bold 10px Menlo',amber)
+      text(33,44,arrivals?'MERCER STREET   /   NEW THREATS':'MERCER STREET   /   FIELD GUIDE','bold 10px Menlo',amber)
       for(const [i,label] of ['I   BARE','II   PLATED','III   ELITE'].entries()){
         const x=344+242*i
         text(x,27,label,'bold 15px Menlo',i?amber:grey,'center')
@@ -214,7 +214,7 @@ async function checkNative(ctx,trial,send){
     await shot('Reset')
     return
   }
-  if(trial==='sheets')return armorSheets(view,shot)
+  if(trial==='sheets'||trial==='arrivals')return armorSheets(view,shot,trial==='arrivals')
   if(trial==='armor'){
     for(let i=1;i<=SPECIES.length;i++){
       for(const level of [1,2,3]){

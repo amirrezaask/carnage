@@ -7,7 +7,7 @@ import {TITLE} from './runtime.js'
 export function blackout(scene){
   const u={
     windowSize:{value:new T.Vector2()},aim:{value:new T.Vector2()},strike:{value:0},
-    pulse:{value:0},title:{value:0},haze:{value:0},time:{value:0},
+    pulse:{value:new T.Vector3()},title:{value:0},haze:{value:0},time:{value:0},
     impact:{value:new T.Vector3()}
   }
   const shade=new T.ShaderMaterial({
@@ -24,8 +24,8 @@ export function blackout(scene){
     fragmentShader:`
       varying vec2 offset;
       uniform vec2 aim;
-      uniform vec3 impact;
-      uniform float strike,pulse,title,haze,time;
+      uniform vec3 impact,pulse;
+      uniform float strike,title,haze,time;
       void main(){
         float d=length(offset);
         float forward=dot(aim,offset);
@@ -35,7 +35,8 @@ export function blackout(scene){
         float shaft=1.-smoothstep(.21,.5,angle);
         shaft*=smoothstep(.24,1.3,forward)*(1.-smoothstep(6.7,12.25,forward));
         float flash=impact.z*(1.-smoothstep(.52,5.15,length(offset-impact.xy)));
-        float reveal=max(pool,max(shaft,max(flash,pulse*(1.-smoothstep(4.,8.,d)))));
+        float wave=pulse.z*(1.-smoothstep(4.,8.,length(offset-pulse.xy)));
+        float reveal=max(pool,max(shaft,max(flash,wave)));
         float dark=mix(.91,.02,reveal)*(1.-strike);
         dark*=mix(1.,.195,title);
         float fringe=.0015*sin(d*9.1+time);
@@ -74,7 +75,7 @@ export function blackout(scene){
     u.windowSize.value.set(width,height)
     u.aim.value.set(s.ax,s.ay)
     u.strike.value=light
-    u.pulse.value=pulse
+    u.pulse.value.set(pulse.x-s.x,pulse.y-s.y,pulse.z)
     u.title.value=s.phase===TITLE?1:0
     u.haze.value=s.mist
     u.time.value=s.time

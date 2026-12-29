@@ -179,7 +179,7 @@ export function buildStreet(scene,art,renderer,wrecks){
   const stains=new Stains(renderer)
   district(scene,{...art,glow},wrecks,(mat,type)=>surface(mat,wet,stains,type),lamp,steam)
   const fires=firelight(scene,lamps,noiseGLSL)
-  return {flash,glow,key,stains,pulse:0,update(s,lightning,width,height){
+  return {flash,glow,key,stains,pulse:new T.Vector3(),update(s,lightning,width,height){
     const f=lightning?Math.min(1,s.flash*1.65):0
     const x=s.x,y=s.y,title=s.phase===TITLE
     key.position.set(x-14,26,-y-12)

@@ -75,7 +75,7 @@ export class SupportFx{
   }
 
   reset(){
-    this.flight=null;this.wave=null;this.ship.visible=false;this.street.pulse=0
+    this.flight=null;this.wave=null;this.ship.visible=false;this.street.pulse.z=0
   }
 
   call(s,audio,x,y,dx,dy){
@@ -97,15 +97,15 @@ export class SupportFx{
 
   draw(s){
     this.ship.visible=false
-    this.street.pulse=0
+    this.street.pulse.z=0
     if(s.phase!==COMBAT){this.reset();return}
     if(this.wave){
       const {x,y,t}=this.wave
-      const u=(s.time-t)/.62
+      const u=Math.max(0,(s.time-t)/.62)
       if(u>=1)this.wave=null
       else{
         const radius=this.rules.radius
-        this.street.pulse=Math.min(1,(1-u)*1.62)
+        this.street.pulse.set(x,y,Math.min(1,(1-u)*1.62))
         this.front.parts[0].material.uniforms.age.value=u
         this.front.add(floor(x,y,.072,.15,radius*2.35))
         this.shock.add(floor(x,y,.24,0,9*(1-u)))
