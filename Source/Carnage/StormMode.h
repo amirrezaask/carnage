@@ -1,0 +1,50 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/HUD.h"
+#include "Arena.h"
+#include "StormMode.generated.h"
+
+class ACameraActor;
+class ADirectionalLight;
+class AExponentialHeightFog;
+class APointLight;
+class UInstancedStaticMeshComponent;
+
+UCLASS()
+class CARNAGE_API AStormMode : public AGameModeBase
+{
+    GENERATED_BODY()
+  public:
+    AStormMode();
+    virtual void BeginPlay() override;
+    virtual void Tick(float Seconds) override;
+
+    Night::Arena Field{42};
+    int32 Highlight = 1;
+    float Zoom = 3400;
+
+  private:
+    UPROPERTY()
+    TObjectPtr<ACameraActor> View;
+    UPROPERTY()
+    TObjectPtr<ADirectionalLight> Moon;
+    UPROPERTY()
+    TObjectPtr<AExponentialHeightFog> Mist;
+    UPROPERTY()
+    TObjectPtr<APointLight> Gunlight;
+    UPROPERTY()
+    TArray<TObjectPtr<UInstancedStaticMeshComponent>> Meshes;
+    TArray<TArray<FTransform>> Poses;
+    void BuildYard();
+    void DrawWorld();
+};
+
+UCLASS()
+class CARNAGE_API AStormHUD : public AHUD
+{
+    GENERATED_BODY()
+  public:
+    virtual void DrawHUD() override;
+};

@@ -6,152 +6,227 @@ namespace Night
 {
 struct Point
 {
-    float x=0, y=0;
-    Point operator+(Point b) const { return {x+b.x,y+b.y}; }
-    Point operator-(Point b) const { return {x-b.x,y-b.y}; }
-    Point operator*(float s) const { return {x*s,y*s}; }
-    float dot(Point b) const { return x*b.x+y*b.y; }
-    float length() const { return std::sqrt(dot(*this)); }
-    Point unit() const { return *this * (1/std::max(.0001f,length())); }
-    Point turn(float a) const { return {x*std::cos(a)-y*std::sin(a),x*std::sin(a)+y*std::cos(a)}; }
-    Point bounded(float limit) const { return {std::clamp(x,-limit,limit),std::clamp(y,-limit,limit)}; }
+    float x = 0, y = 0;
+    Point operator+(Point b) const
+    {
+        return {x + b.x, y + b.y};
+    }
+    Point operator-(Point b) const
+    {
+        return {x - b.x, y - b.y};
+    }
+    Point operator*(float s) const
+    {
+        return {x * s, y * s};
+    }
+    float dot(Point b) const
+    {
+        return x * b.x + y * b.y;
+    }
+    float length() const
+    {
+        return std::sqrt(dot(*this));
+    }
+    Point unit() const
+    {
+        return *this * (1 / std::max(.0001f, length()));
+    }
+    Point turn(float a) const
+    {
+        return {x * std::cos(a) - y * std::sin(a), x * std::sin(a) + y * std::cos(a)};
+    }
+    Point bounded(float limit) const
+    {
+        return {std::clamp(x, -limit, limit), std::clamp(y, -limit, limit)};
+    }
 };
-enum class Kind { Runner, Brute, Spitter, Leaper };
+enum class Kind
+{
+    Runner,
+    Brute,
+    Spitter,
+    Leaper
+};
 struct Mutant
 {
     Point pos;
     Kind kind;
-    float hp, attack=0, leap=0;
+    float hp, attack = 0, leap = 0;
     Point direction{};
-    float radius() const { return kind==Kind::Brute ? 76 : 43; }
+    float radius() const
+    {
+        return kind == Kind::Brute ? 76 : 43;
+    }
 };
-struct Bolt {Point pos, velocity; float time;};
-struct Impact {Point pos; int weapon; bool acid;};
-struct Trace {Point end; float time;};
+struct Bolt
+{
+    Point pos, velocity;
+    float time;
+};
+struct Impact
+{
+    Point pos;
+    int weapon;
+    bool acid;
+};
+struct Trace
+{
+    Point end;
+    float time;
+};
 struct Arena
 {
-    static constexpr float edge=3000;
+    static constexpr float edge = 3000;
     Run run;
     Weather weather;
     std::mt19937 rng;
-    Point player{}, aim{1,0};
+    Point player{}, aim{1, 0};
     std::vector<Mutant> foes;
     std::vector<Bolt> acid;
     std::vector<Impact> stains;
     std::vector<Trace> traces;
-    float spawnTime=0;
-    explicit Arena(unsigned seed) : weather(seed),rng(seed) {}
+    float spawnTime = 0;
+    explicit Arena(unsigned seed) : weather(seed), rng(seed)
+    {
+    }
 
     void spawn()
     {
         Point p;
-        do {
-            float t=std::uniform_real_distribution<float>(-edge,edge)(rng);
-            p=Point{edge,t}.turn((rng()%4)*1.57079633f);
-        } while ((p-player).length()<1400);
-        const auto roll=rng()%100;
-        Kind type=Kind::Runner;
-        if (roll<14 && run.wave>=2) type=Kind::Brute;
-        else if (roll>=14 && roll<28 && run.wave>=3) type=Kind::Spitter;
-        else if (roll>=28 && roll<43 && run.wave>=4) type=Kind::Leaper;
-        foes.push_back({p,type,(type==Kind::Brute ? 245.f : 56.f)+3*run.wave});
+        do
+        {
+            float t = std::uniform_real_distribution<float>(-edge, edge)(rng);
+            p = Point{edge, t}.turn((rng() % 4) * 1.57079633f);
+        } while ((p - player).length() < 1400);
+        const auto roll = rng() % 100;
+        Kind type = Kind::Runner;
+        if (roll < 14 && run.wave >= 2)
+            type = Kind::Brute;
+        else if (roll >= 14 && roll < 28 && run.wave >= 3)
+            type = Kind::Spitter;
+        else if (roll >= 28 && roll < 43 && run.wave >= 4)
+            type = Kind::Leaper;
+        foes.push_back({p, type, (type == Kind::Brute ? 245.f : 56.f) + 3 * run.wave});
         run.spawned();
     }
     void fire()
     {
-        const float damage=run.shoot();
-        if (!damage) return;
-        const Gun& gun=guns[run.selected];
-        for (int i=0;i<gun.pellets;++i)
+        const float damage = run.shoot();
+        if (!damage)
+            return;
+        const Gun &gun = guns[run.selected];
+        for (int i = 0; i < gun.pellets; ++i)
         {
-            float offset = gun.pellets==1 ? std::uniform_real_distribution<float>(-gun.spread,gun.spread)(rng)
-                                         : gun.spread*(2.f*i/(gun.pellets-1)-1);
-            const Point ray=aim.turn(offset);
-            float distance=run.selected==1 ? 1450 : 8500;
-            Mutant* target=nullptr;
-            for (Mutant& enemy:foes)
+            float offset = gun.pellets == 1
+                               ? std::uniform_real_distribution<float>(-gun.spread, gun.spread)(rng)
+                               : gun.spread * (2.f * i / (gun.pellets - 1) - 1);
+            const Point ray = aim.turn(offset);
+            float distance = run.selected == 1 ? 1450 : 8500;
+            Mutant *target = nullptr;
+            for (Mutant &enemy : foes)
             {
-                if (enemy.hp<=0) continue;
-                Point gap=enemy.pos-player;
-                float along=gap.dot(ray);
-                if (along<0 || along>=distance || std::abs(gap.x*ray.y-gap.y*ray.x)>enemy.radius()) continue;
-                target=&enemy;
-                distance=along;
+                if (enemy.hp <= 0)
+                    continue;
+                Point gap = enemy.pos - player;
+                float along = gap.dot(ray);
+                if (along < 0 || along >= distance ||
+                    std::abs(gap.x * ray.y - gap.y * ray.x) > enemy.radius())
+                    continue;
+                target = &enemy;
+                distance = along;
             }
-            const auto end=player+ray*distance;
-            traces.push_back({end,.07f});
-            if (!target) continue;
-            if (run.selected==4)
+            const auto end = player + ray * distance;
+            traces.push_back({end, .07f});
+            if (!target)
+                continue;
+            if (run.selected == 4)
             {
-                for (auto& enemy:foes) if ((enemy.pos-end).length()<370) enemy.hp-=damage;
+                for (auto &enemy : foes)
+                    if ((enemy.pos - end).length() < 370)
+                        enemy.hp -= damage;
             }
-            else target->hp-=damage;
+            else
+                target->hp -= damage;
         }
-        for(const auto& e:foes) if(e.hp<=0)
-        {
-            if (stains.size()>=512) stains.erase(stains.begin());
-            stains.push_back({e.pos,run.selected,e.kind==Kind::Spitter});
-            run.killed();
-        }
-        std::erase_if(foes,[](const auto& e){return e.hp<=0;});
-        if(run.phase==Phase::Shop) acid.clear();
+        for (const auto &e : foes)
+            if (e.hp <= 0)
+            {
+                if (stains.size() >= 512)
+                    stains.erase(stains.begin());
+                stains.push_back({e.pos, run.selected, e.kind == Kind::Spitter});
+                run.killed();
+            }
+        std::erase_if(foes, [](const auto &e) { return e.hp <= 0; });
+        if (run.phase == Phase::Shop)
+            acid.clear();
     }
     void advance(float dt, Point move, Point facing, bool firing)
     {
         weather.tick(dt);
-        std::erase_if(traces,[dt](Trace& t){return (t.time-=dt)<=0;});
-        if(run.phase!=Phase::Combat) return;
+        std::erase_if(traces, [dt](Trace &t) { return (t.time -= dt) <= 0; });
+        if (run.phase != Phase::Combat)
+            return;
         run.tick(dt);
-        player=(player+move.unit()*(dt*560)).bounded(edge-80);
-        if(facing.length()>.001f) aim=facing.unit();
-        if(run.remaining && run.alive<240 && (spawnTime-=dt)<=0)
+        player = (player + move.unit() * (dt * 560)).bounded(edge - 80);
+        if (facing.length() > .001f)
+            aim = facing.unit();
+        if (run.remaining && run.alive < 240 && (spawnTime -= dt) <= 0)
         {
             spawn();
-            spawnTime=std::max(.025f,.38f/run.wave);
+            spawnTime = std::max(.025f, .38f / run.wave);
         }
-        if(firing) fire();
-        for(auto& e:foes)
+        if (firing)
+            fire();
+        for (auto &e : foes)
         {
-            Point gap=player-e.pos;
-            float distance=gap.length();
-            e.attack-=dt;
-            const bool ranged=e.kind==Kind::Spitter;
-            if(ranged && distance<1150 && e.attack<=0)
+            Point gap = player - e.pos;
+            float distance = gap.length();
+            e.attack -= dt;
+            const bool ranged = e.kind == Kind::Spitter;
+            if (ranged && distance < 1150 && e.attack <= 0)
             {
-                acid.push_back({e.pos,gap.unit()*620,2.6f});
-                e.attack=2;
+                acid.push_back({e.pos, gap.unit() * 620, 2.6f});
+                e.attack = 2;
             }
-            if(e.kind==Kind::Leaper && distance<700 && e.attack<=0)
+            if (e.kind == Kind::Leaper && distance < 700 && e.attack <= 0)
             {
-                e.direction=gap.unit();
-                e.attack=2.6f;
-                e.leap=.86f;
+                e.direction = gap.unit();
+                e.attack = 2.6f;
+                e.leap = .86f;
             }
-            if(e.leap>0)
+            if (e.leap > 0)
             {
-                e.leap-=dt;
-                if(e.leap<.46f) e.pos=(e.pos+e.direction*(dt*1400)).bounded(edge);
+                e.leap -= dt;
+                if (e.leap < .46f)
+                    e.pos = (e.pos + e.direction * (dt * 1400)).bounded(edge);
             }
-            else if(distance>(ranged ? 850.f : e.radius()))
-                e.pos=e.pos+gap.unit()*(dt*(e.kind==Kind::Brute ? 165 : 305));
-            if(distance<e.radius()+36) run.hit(e.kind==Kind::Brute ? 28 : 11);
+            else if (distance > (ranged ? 850.f : e.radius()))
+                e.pos = e.pos + gap.unit() * (dt * (e.kind == Kind::Brute ? 165 : 305));
+            if (distance < e.radius() + 36)
+                run.hit(e.kind == Kind::Brute ? 28 : 11);
         }
-        for(size_t i=0;i<foes.size();++i)
-            for(size_t j=0;j<i;++j)
+        for (size_t i = 0; i < foes.size(); ++i)
+            for (size_t j = 0; j < i; ++j)
             {
-                auto& a=foes[i]; auto& b=foes[j];
-                Point gap=a.pos-b.pos;
-                float spacing=a.radius()+b.radius();
-                if(gap.dot(gap)>=spacing*spacing) continue;
-                Point push=gap.unit()*((spacing-gap.length())*.5f);
-                a.pos=(a.pos+push).bounded(edge);
-                b.pos=(b.pos-push).bounded(edge);
+                auto &a = foes[i];
+                auto &b = foes[j];
+                Point gap = a.pos - b.pos;
+                float spacing = a.radius() + b.radius();
+                if (gap.dot(gap) >= spacing * spacing)
+                    continue;
+                Point push = gap.unit() * ((spacing - gap.length()) * .5f);
+                a.pos = (a.pos + push).bounded(edge);
+                b.pos = (b.pos - push).bounded(edge);
             }
-        std::erase_if(acid,[&](Bolt& b){
-            b.pos=b.pos+b.velocity*dt;
-            if((player-b.pos).length()<55) { run.hit(15); return true; }
-            return (b.time-=dt)<=0;
+        std::erase_if(acid, [&](Bolt &b) {
+            b.pos = b.pos + b.velocity * dt;
+            if ((player - b.pos).length() < 55)
+            {
+                run.hit(15);
+                return true;
+            }
+            return (b.time -= dt) <= 0;
         });
     }
 };
-}
+} // namespace Night
